@@ -106,7 +106,7 @@ public partial class MainViewModel
 
         // Each file on its own samples: rows between the cursors and samples nearest to X1 and X2 (NaN outside its X range).
         var perFile = new Dictionary<DataSource, (ExportRows Rows, int A, int B)>();
-        foreach (var item in PlottedChannels)
+        foreach (var item in PlottedChannels.Where(c => c.Graph is not { IsHidden: true }))
         {
             var source = item.Source ?? PrimarySource!;
             if (!perFile.TryGetValue(source, out var at))
@@ -237,7 +237,7 @@ public partial class MainViewModel
         try
         {
             MeasureYAxisChoices.Clear();
-            foreach (var spec in BuildLayout())
+            foreach (var spec in BuildPlotLayout())
             {
                 foreach (var axis in spec.Axes)
                 {

@@ -55,6 +55,7 @@ public partial class MainViewModel
                 LegendOffsetX = graph.LegendOffset?.X,
                 LegendOffsetY = graph.LegendOffset?.Y,
                 HeightFactor = graph.HeightFactor != 1 ? graph.HeightFactor : null,
+                Hidden = graph.IsHidden,
             };
             var used = layout.FirstOrDefault(s => s.Graph == graph)?.Axes.Select(a => a.Key).ToHashSet() ?? [];
             foreach (var (key, settings) in graph.AxisSettings)
@@ -191,6 +192,7 @@ public partial class MainViewModel
                     graph.LegendOffset = (ox, oy);
                 if (gc.HeightFactor is { } hf && double.IsFinite(hf))
                     graph.HeightFactor = Math.Clamp(hf, 0.1, 10);
+                graph.IsHidden = gc.Hidden;
                 foreach (var ac in gc.Axes)
                 {
                     var axisSettings = graph.GetAxisSettings(ac.Key);

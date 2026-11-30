@@ -69,6 +69,8 @@ public sealed partial class PlotController
 
             // A marker or zone is drawn in every graph, or in its own graph only (every graph when that one is gone).
             var only = a.Graph is { } chosen ? _graphs.FirstOrDefault(g => g.Graph == chosen) : null;
+            if (only is null && a.Graph is { IsHidden: true })
+                continue; // its graph is hidden for a while
             IEnumerable<GraphRender> targets = only is not null ? [only] : _graphs;
             double x = _xs[a.Row];
             double x2 = a.Kind == AnnotationKind.Zone && a.EndRow >= 0 && a.EndRow < _xs.Length ? _xs[a.EndRow] : x;

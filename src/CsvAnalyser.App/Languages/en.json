@@ -707,6 +707,9 @@
     "Choisissez la courbe qui sert de variable.": "Choose the curve used as the variable.",
     "« {0} » ne fait pas que croître : la moyenne glissante et les filtres ont besoin d'une variable croissante (la dérivée et l'intégrale s'en passent).": "\"{0}\" does not only increase: the moving average and the filters need an increasing variable (the derivative and the integral do not).",
     "La variable de la dérivée, de l'intégrale, de la largeur de la moyenne et de la fréquence des filtres": "The variable of the derivative, the integral, the width of the moving average and the frequency of the filters",
-    "Unité du temps : une dérivée par minute, une intégrale en heures (kW donne des kWh)…": "Unit of time: a derivative per minute, an integral in hours (kW gives kWh)…"
+    "Unité du temps : une dérivée par minute, une intégrale en heures (kW donne des kWh)…": "Unit of time: a derivative per minute, an integral in hours (kW gives kWh)…",
+    "Cacher le graphe pour le moment (ses courbes restent dedans)": "Hide the graph for now (its curves stay in it)",
+    "Graphe caché : cliquer pour l'afficher de nouveau": "Hidden graph: click to show it again",
+    "{0} (caché)": "{0} (hidden)"
   }
 }

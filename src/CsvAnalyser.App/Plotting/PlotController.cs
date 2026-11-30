@@ -337,7 +337,7 @@ public sealed partial class PlotController : IPlotView
         var previous = _graphs.Count > 0 ? Capture() : null;
         var previousMembers = _axisMembers;
 
-        var specs = _vm.BuildLayout();
+        var specs = _vm.BuildPlotLayout();
         if (specs.Count == 0)
             specs = [new GraphSpec(new GraphViewModel(0, () => { }, () => { }), [])];
         _layoutSignature = GraphLayout.Signature(specs);
@@ -674,7 +674,7 @@ public sealed partial class PlotController : IPlotView
     /// <summary>Name/unit/color/style changed: in place when the graph/axis layout is the same, else a rebuild.</summary>
     private void UpdateAppearance()
     {
-        var specs = _vm.BuildLayout();
+        var specs = _vm.BuildPlotLayout();
         if (GraphLayout.Signature(specs) != _layoutSignature || specs.Count != _graphs.Count)
         {
             Rebuild(resetView: false);

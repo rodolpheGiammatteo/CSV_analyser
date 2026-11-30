@@ -446,6 +446,12 @@ public partial class MainViewModel : ObservableObject, IChannelHost
 
     public IReadOnlyList<GraphSpec> BuildLayout() => GraphLayout.Build(Graphs, PlottedChannels);
 
+    /// <summary>The graphs drawn: <see cref="BuildLayout"/> without the hidden ones.</summary>
+    public IReadOnlyList<GraphSpec> BuildPlotLayout() => GraphLayout.Build(VisibleGraphs, PlottedChannels);
+
+    /// <summary>The graphs not hidden, in order (the plot's graph indexes refer to this list).</summary>
+    public IReadOnlyList<GraphViewModel> VisibleGraphs => Graphs.Where(g => !g.IsHidden).ToList();
+
     private GraphViewModel NewGraph() => new(
         ++_nextGraphId,
         onSettingsChanged: () => RaisePlotChanged(PlotChange.AxisSettings),
@@ -461,11 +467,12 @@ public partial class MainViewModel : ObservableObject, IChannelHost
     private void RefreshCursorGroups()
     {
         CursorGroups.Clear();
-        foreach (var graph in Graphs)
+        var visible = VisibleGraphs;
+        foreach (var graph in visible)
         {
             var curves = PlottedChannels.Where(c => c.Graph == graph).ToList();
             if (curves.Count > 0)
-                CursorGroups.Add(new CursorGroup(graph, curves, ShowTitle: Graphs.Count > 1));
+                CursorGroups.Add(new CursorGroup(graph, curves, ShowTitle: visible.Count > 1));
         }
     }
 
@@ -527,7 +534,7 @@ public partial class MainViewModel : ObservableObject, IChannelHost
     }
 
     /// <summary>Graph number <paramref name="index"/> (0-based), or null.</summary>
-    public GraphViewModel? GraphAt(int index) => index >= 0 && index < Graphs.Count ? Graphs[index] : null;
+    public GraphViewModel? GraphAt(int index) => VisibleGraphs is var visible && index >= 0 && index < visible.Count ? visible[index] : null;
 
     private void RemoveEmptyGraphs()
     {
@@ -794,11 +801,11 @@ public partial class MainViewModel : ObservableObject, IChannelHost
 
     private void RaisePlotChanged(PlotChange change)
     {
-        if (change is PlotChange.Curves or PlotChange.Dataset)
+        if (change is PlotChange.Curves or PlotChange.Dataset or PlotChange.Layout)
             RefreshCursorGroups();
-        if (IsMeasuring && change is PlotChange.Curves or PlotChange.Dataset or PlotChange.Appearance or PlotChange.XAxis)
+        if (IsMeasuring && change is PlotChange.Curves or PlotChange.Dataset or PlotChange.Appearance or PlotChange.XAxis or PlotChange.Layout)
             ScheduleMeasurements();
-        if (IsMeasuringY && change is PlotChange.Curves or PlotChange.Dataset or PlotChange.Appearance)
+        if (IsMeasuringY && change is PlotChange.Curves or PlotChange.Dataset or PlotChange.Appearance or PlotChange.Layout)
         {
             RefreshMeasureYChoices();
             UpdateMeasureYSummary();

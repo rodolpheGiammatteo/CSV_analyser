@@ -104,6 +104,11 @@
                                               DisplayMemberPath="Label"
                                               SelectedValue="{Binding Graph.HeightFactor}" />
                                     <StackPanel Grid.Column="3" Margin="6,0,0,0" Orientation="Horizontal">
+                                        <ui:Button Style="{StaticResource IconButton}" Icon="{ui:SymbolIcon Eye24}" ToolTip="Cacher le graphe pour le moment (ses courbes restent dedans)"
+                                                   Visibility="{Binding Graph.IsHidden, Converter={StaticResource InverseBoolToVisibility}}" Click="OnToggleHidden" />
+                                        <ui:Button Style="{StaticResource IconButton}" Icon="{ui:SymbolIcon EyeOff24}" ToolTip="Graphe caché : cliquer pour l'afficher de nouveau"
+                                                   Foreground="#D13438"
+                                                   Visibility="{Binding Graph.IsHidden, Converter={StaticResource BoolToVisibility}}" Click="OnToggleHidden" />
                                         <!-- Hidden rather than disabled: disabled WPF-UI buttons are invisible here. -->
                                         <ui:Button Style="{StaticResource IconButton}" Icon="{ui:SymbolIcon ArrowUp24}" ToolTip="Monter le graphe"
                                                    Visibility="{Binding CanMoveUp, Converter={StaticResource BoolToVisibility}}" Click="OnMoveUp" />

@@ -58,8 +58,11 @@ public partial class AxesWindow : FluentWindow
     private void Rebuild()
     {
         var layout = _vm.BuildLayout();
-        var choices = _vm.Graphs.Select(g => new GraphChoice(g,
-            string.IsNullOrWhiteSpace(g.Name) ? L.F("Graphe {0}", g.Number) : L.F("Graphe {0}", g.Number) + " — " + g.Name.Trim())).ToList();
+        var choices = _vm.Graphs.Select(g =>
+        {
+            string label = string.IsNullOrWhiteSpace(g.Name) ? L.F("Graphe {0}", g.Number) : L.F("Graphe {0}", g.Number) + " — " + g.Name.Trim();
+            return new GraphChoice(g, g.IsHidden ? L.F("{0} (caché)", label) : label);
+        }).ToList();
         choices.Add(new GraphChoice(null, L.T("＋ Nouveau graphe")));
 
         var groups = new List<GraphAxesViewModel>();
@@ -100,6 +103,12 @@ public partial class AxesWindow : FluentWindow
     {
         _vm.AddEmptyGraph();
         Dispatcher.BeginInvoke(() => Scroller.ScrollToEnd(), DispatcherPriority.ContextIdle);
+    }
+
+    private void OnToggleHidden(object sender, RoutedEventArgs e)
+    {
+        if (GroupOf(sender) is { } g)
+            g.Graph.IsHidden = !g.Graph.IsHidden;
     }
 
     private void OnMoveUp(object sender, RoutedEventArgs e)

@@ -56,6 +56,10 @@ public sealed partial class GraphViewModel : ObservableObject
     [ObservableProperty]
     private LegendCorner _legendCorner = LegendCorner.UpperRight;
 
+    /// <summary>Hidden for a while (graphs window): not drawn, its curves stay in it and stay ticked.</summary>
+    [ObservableProperty]
+    private bool _isHidden;
+
     /// <summary>
     /// Distance of the legend from its corner (device-independent units), set by dragging it;
     /// null = ScottPlot's default margin.
@@ -113,6 +117,8 @@ public sealed partial class GraphViewModel : ObservableObject
     partial void OnAlignZerosChanged(bool value) => _onSettingsChanged();
 
     partial void OnHeightFactorChanged(double value) => _onLayoutChanged?.Invoke();
+
+    partial void OnIsHiddenChanged(bool value) => _onLayoutChanged?.Invoke();
 
     /// <summary>Set by the main view model: a height change rebuilds the layout.</summary>
     public Action? OnLayoutChangedHandler { set => _onLayoutChanged = value; }

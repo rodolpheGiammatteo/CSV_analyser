@@ -241,6 +241,9 @@ public sealed class GraphConfig
     /// <summary>Relative height in its column (null = 1).</summary>
     public double? HeightFactor { get; set; }
 
+    /// <summary>Hidden for a while in the graphs window.</summary>
+    public bool Hidden { get; set; }
+
     public List<AxisConfig> Axes { get; set; } = [];
 }
 
