@@ -16,6 +16,13 @@ public partial class CurveSettingsWindow : FluentWindow
         InitializeComponent();
         AxisCombo.ItemsSource = axisChoices;
         DataContext = _item = item;
+        // Picking the style shown ("Continu" on a compared curve drawn dashed) is a choice too: the binding alone
+        // would not notice it, the value being the same.
+        LineCombo.DropDownClosed += (_, _) =>
+        {
+            if (LineCombo.SelectedValue is CurveLine line)
+                _item.ChooseLine(line);
+        };
         if (pointCloud)
         {
             PointCloudNote.Visibility = Visibility.Visible;

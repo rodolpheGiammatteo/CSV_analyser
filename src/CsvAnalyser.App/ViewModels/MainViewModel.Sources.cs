@@ -50,7 +50,7 @@ public partial class MainViewModel
 
     /// <summary>Line pattern of a compared file when <see cref="CompareSameColor"/> is on (its curves keep the same colors).</summary>
     public CurveLine? CompareLine(ChannelItemViewModel item) =>
-        CompareSameColor && item.IsCompared && item.Line == CurveLine.Solid
+        CompareSameColor && item.IsCompared && item.Line == CurveLine.Solid && !item.IsLineCustom
             ? (item.Source!.Index % 3) switch { 1 => CurveLine.Dashed, 2 => CurveLine.Dotted, _ => CurveLine.DenselyDashed }
             : null;
 

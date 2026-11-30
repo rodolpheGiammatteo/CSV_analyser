@@ -43,6 +43,12 @@ public partial class ChannelItemViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsLineVisible))]
     private CurveLine _line = CurveLine.Solid;
 
+    /// <summary>
+    /// The line style was chosen (settings window, configuration), even "Continu": a compared file then keeps it
+    /// instead of its automatic pattern (<see cref="MainViewModel.CompareLine"/>).
+    /// </summary>
+    public bool IsLineCustom { get; set; }
+
     [ObservableProperty]
     private double _lineWidth = CurveStyleChoices.DefaultLineWidth;
 
@@ -147,7 +153,7 @@ public partial class ChannelItemViewModel : ObservableObject
     /// <summary>Nothing changed by the user: name, unit, color, line, markers and axis as when the file was opened.</summary>
     public bool IsDefaultAppearance =>
         Name == _originalName && Unit == _originalUnit && !IsColorCustom
-        && Line == CurveLine.Solid && LineWidth == CurveStyleChoices.DefaultLineWidth
+        && Line == CurveLine.Solid && !IsLineCustom && LineWidth == CurveStyleChoices.DefaultLineWidth
         && Marker == CurveMarker.None && MarkerSize == CurveStyleChoices.DefaultMarkerSize && MarkerSpacing == 0 && Opacity == 1
         && AxisChoice == AutoAxis;
 
@@ -208,6 +214,7 @@ public partial class ChannelItemViewModel : ObservableObject
         Name = _originalName;
         Unit = _originalUnit;
         Line = CurveLine.Solid;
+        IsLineCustom = false;
         LineWidth = CurveStyleChoices.DefaultLineWidth;
         Marker = CurveMarker.None;
         MarkerSize = CurveStyleChoices.DefaultMarkerSize;
@@ -241,7 +248,25 @@ public partial class ChannelItemViewModel : ObservableObject
 
     partial void OnColorChanged(ScottPlot.Color value) => _host.OnAppearanceChanged(this);
 
-    partial void OnLineChanged(CurveLine value) => _host.OnAppearanceChanged(this);
+    partial void OnLineChanged(CurveLine value)
+    {
+        IsLineCustom = true;
+        _host.OnAppearanceChanged(this);
+    }
+
+    /// <summary>Picking the same style again in the settings window ("Continu" on a dashed compared curve) still counts as a choice.</summary>
+    public void ChooseLine(CurveLine value)
+    {
+        if (Line == value && !IsLineCustom)
+        {
+            IsLineCustom = true;
+            _host.OnAppearanceChanged(this);
+        }
+        else
+        {
+            Line = value;
+        }
+    }
 
     partial void OnLineWidthChanged(double value) => _host.OnAppearanceChanged(this);
 

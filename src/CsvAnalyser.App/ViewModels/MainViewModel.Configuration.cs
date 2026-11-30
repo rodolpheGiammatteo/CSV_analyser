@@ -111,7 +111,7 @@ public partial class MainViewModel
             Graph = graphIndex >= 0 ? graphIndex : null,
             Axis = item.AxisChoice == ChannelItemViewModel.AutoAxis ? null : item.AxisChoice,
             Color = item.IsColorCustom ? item.ColorHex : null,
-            Line = item.Line != CurveLine.Solid ? item.Line.ToString() : null,
+            Line = item.Line != CurveLine.Solid || item.IsLineCustom ? item.Line.ToString() : null,
             LineWidth = item.LineWidth != CurveStyleChoices.DefaultLineWidth ? item.LineWidth : null,
             Marker = item.Marker != CurveMarker.None ? item.Marker.ToString() : null,
             MarkerSize = item.MarkerSize != CurveStyleChoices.DefaultMarkerSize ? item.MarkerSize : null,
@@ -205,7 +205,7 @@ public partial class MainViewModel
                     item.Unit = unit;
                 item.AxisChoice = cc.Axis ?? ChannelItemViewModel.AutoAxis;
                 if (Enum.TryParse<CurveLine>(cc.Line, out var line))
-                    item.Line = line;
+                    item.ChooseLine(line); // "Solid" saved means chosen: a compared curve stays continuous
                 if (cc.LineWidth is { } width && double.IsFinite(width))
                     item.LineWidth = Math.Clamp(width, 0.5, 6);
                 if (Enum.TryParse<CurveMarker>(cc.Marker, out var marker))
