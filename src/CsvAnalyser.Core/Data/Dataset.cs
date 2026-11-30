@@ -30,4 +30,14 @@ public sealed class Dataset
     public IReadOnlyList<string> IgnoredColumns { get; init; } = [];
 
     public TimeSpan LoadDuration { get; init; }
+
+    /// <summary>The files put end to end in this dataset (just <see cref="FilePath"/> for a single file).</summary>
+    public IReadOnlyList<string> SourceFiles { get => _sourceFiles ?? [FilePath]; init => _sourceFiles = value; }
+
+    private readonly IReadOnlyList<string>? _sourceFiles;
+
+    /// <summary>First row of each file in <see cref="SourceFiles"/> (an empty row separates two files).</summary>
+    public IReadOnlyList<int> PartStarts { get; init; } = [0];
+
+    public bool IsConcatenated => SourceFiles.Count > 1;
 }

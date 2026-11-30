@@ -47,6 +47,9 @@ public sealed class ViewConfiguration
     /// <summary>Markers, highlighted zones and notes on a point (restored only on the same file).</summary>
     public List<AnnotationConfig>? Annotations { get; set; }
 
+    /// <summary>Files put end to end after <see cref="SourcePath"/> (a log stopped then started again).</summary>
+    public List<string>? Appended { get; set; }
+
     /// <summary>X offset of the opened file (null = 0).</summary>
     public double? XOffset { get; set; }
 

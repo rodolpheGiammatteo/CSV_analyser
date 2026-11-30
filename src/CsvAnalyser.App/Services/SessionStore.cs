@@ -16,19 +16,20 @@ public static class SessionStore
     private static readonly string Folder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CsvAnalyser", "sessions");
 
-    private static string PathFor(string csvPath)
+    /// <summary>One session per file, or per set of files put end to end (their paths in order).</summary>
+    private static string PathFor(IReadOnlyList<string> csvPaths)
     {
-        string key = Path.GetFullPath(csvPath).ToUpperInvariant();
+        string key = string.Join("|", csvPaths.Select(p => Path.GetFullPath(p).ToUpperInvariant()));
         string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..24];
         return Path.Combine(Folder, hash + ".json");
     }
 
-    public static void Save(string csvPath, ViewConfiguration config)
+    public static void Save(IReadOnlyList<string> csvPaths, ViewConfiguration config)
     {
         try
         {
             Directory.CreateDirectory(Folder);
-            config.Save(PathFor(csvPath));
+            config.Save(PathFor(csvPaths));
             Prune();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -36,11 +37,11 @@ public static class SessionStore
         }
     }
 
-    public static ViewConfiguration? TryLoad(string csvPath)
+    public static ViewConfiguration? TryLoad(IReadOnlyList<string> csvPaths)
     {
         try
         {
-            string path = PathFor(csvPath);
+            string path = PathFor(csvPaths);
             return File.Exists(path) ? ViewConfiguration.Load(path) : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)

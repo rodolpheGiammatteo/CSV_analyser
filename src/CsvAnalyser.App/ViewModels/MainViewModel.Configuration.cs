@@ -35,6 +35,7 @@ public partial class MainViewModel
         {
             SourceFile = Dataset is { } ds ? Path.GetFileName(ds.FilePath) : null,
             SourcePath = Dataset?.FilePath,
+            Appended = Dataset is { IsConcatenated: true } cat ? cat.SourceFiles.Skip(1).ToList() : null,
             XAxis = SelectedXAxis?.Channel?.SourceName ?? "",
             GraphColumns = GraphColumns > 1 ? GraphColumns : null,
         };
@@ -367,12 +368,12 @@ public partial class MainViewModel
     public void SaveSession()
     {
         if (Dataset is { } ds && RestoreLayout)
-            SessionStore.Save(ds.FilePath, CaptureConfiguration());
+            SessionStore.Save(ds.SourceFiles, CaptureConfiguration());
     }
 
-    private async Task RestoreSessionAsync(string path)
+    private async Task RestoreSessionAsync(IReadOnlyList<string> paths)
     {
-        if (!RestoreLayout || SessionStore.TryLoad(path) is not { } session)
+        if (!RestoreLayout || SessionStore.TryLoad(paths) is not { } session)
             return;
         string status = L.T(" — mise en page précédente retrouvée");
         string loaded = StatusText;
@@ -531,7 +532,7 @@ public partial class MainViewModel
         string? csv = FindProjectCsv(config, path);
         if (Dataset is { } ds)
         {
-            bool same = csv is not null && string.Equals(Path.GetFullPath(csv), Path.GetFullPath(ds.FilePath), StringComparison.OrdinalIgnoreCase);
+            bool same = csv is not null && SameFiles(ProjectFiles(csv, config), ds.SourceFiles);
             if (!same)
             {
                 string csvName = config.SourceFile ?? (csv is null ? "?" : Path.GetFileName(csv));
@@ -558,7 +559,7 @@ public partial class MainViewModel
         csv ??= AskForCsv(config);
         if (csv is null)
             return;
-        if (await LoadCsvAsync(csv, restoreSession: false))
+        if (await LoadCsvAsync(ProjectFiles(csv, config), restoreSession: false))
             await ApplyLoadedProjectAsync(config, path);
     }
 
@@ -574,6 +575,27 @@ public partial class MainViewModel
         StatusText = L.F("Projet ouvert : {0}", Path.GetFileName(path)) + (missing.Count > 0 ? L.F(" — {0} élément(s) ignoré(s)", missing.Count) : "");
         ReportMissing(missing);
     }
+
+    /// <summary>The CSV of a project followed by the files it puts end to end (those still found).</summary>
+    private IReadOnlyList<string> ProjectFiles(string csv, ViewConfiguration config)
+    {
+        var files = new List<string> { csv };
+        var notFound = new List<string>();
+        foreach (var appended in config.Appended ?? [])
+        {
+            if (File.Exists(appended))
+                files.Add(appended);
+            else
+                notFound.Add(Path.GetFileName(appended));
+        }
+        if (notFound.Count > 0)
+            MessageBox.Show(L.F("Fichiers à mettre à la suite introuvables (déplacés ou renommés ?) :\n{0}", string.Join("\n", notFound)),
+                L.T("Fichiers bout à bout"), MessageBoxButton.OK, MessageBoxImage.Warning);
+        return files;
+    }
+
+    private static bool SameFiles(IReadOnlyList<string> a, IReadOnlyList<string> b) =>
+        a.Count == b.Count && a.Zip(b).All(p => string.Equals(Path.GetFullPath(p.First), Path.GetFullPath(p.Second), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The CSV of a project: its saved path, else a file of the same name next to the project.</summary>
     private static string? FindProjectCsv(ViewConfiguration config, string projectPath)

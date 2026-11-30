@@ -208,17 +208,34 @@ public partial class MainWindow : FluentWindow
             PlacementTarget = (UIElement)sender,
             Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
         };
+        string Gesture(string id) => CurrentShortcuts.TryGetValue(id, out var g) ? Services.ShortcutGesture.Display(g) : "";
         if (_viewModel.Dataset is not null)
         {
             menu.Items.Add(new System.Windows.Controls.MenuItem
             {
                 Header = L.T("Ajouter un fichier pour comparer…"),
                 Icon = new SymbolIcon(SymbolRegular.DocumentAdd24),
-                InputGestureText = CurrentShortcuts.TryGetValue("file.compare", out var g) ? Services.ShortcutGesture.Display(g) : "",
+                InputGestureText = Gesture("file.compare"),
                 Command = _viewModel.AddCompareFileCommand,
             });
-            menu.Items.Add(new Separator());
+            menu.Items.Add(new System.Windows.Controls.MenuItem
+            {
+                Header = L.T("Ajouter à la suite du fichier ouvert…"),
+                ToolTip = L.T("Un enregistrement arrêté puis repris : les fichiers sont mis bout à bout, dans l'ordre de leur date de début"),
+                Icon = new SymbolIcon(SymbolRegular.DocumentArrowRight24),
+                InputGestureText = Gesture("file.append"),
+                Command = _viewModel.AppendFilesCommand,
+            });
         }
+        menu.Items.Add(new System.Windows.Controls.MenuItem
+        {
+            Header = L.T("Ouvrir des fichiers bout à bout…"),
+            ToolTip = L.T("Plusieurs fichiers d'un même enregistrement ouverts comme un seul, dans l'ordre de leur date de début"),
+            Icon = new SymbolIcon(SymbolRegular.DocumentMultiple24),
+            InputGestureText = Gesture("file.openEndToEnd"),
+            Command = _viewModel.OpenEndToEndCommand,
+        });
+        menu.Items.Add(new Separator());
         if (_viewModel.RecentFiles.Count == 0)
             menu.Items.Add(new System.Windows.Controls.MenuItem { Header = L.T("Aucun fichier récent"), IsEnabled = false });
         foreach (var recent in _viewModel.RecentFiles)
@@ -595,6 +612,20 @@ public partial class MainWindow : FluentWindow
             {
                 foreach (var csv in csvs)
                     await _viewModel.AddCompareFileAsync(csv);
+                return;
+            }
+        }
+        if (_viewModel.Dataset is null && csvs.Count > 1 && csvs.Count == files.Length)
+        {
+            // Several CSV files and nothing open: one recording in several files?
+            var together = System.Windows.MessageBox.Show(this,
+                L.F("Mettre ces {0} fichiers bout à bout, comme un seul enregistrement ?\n\nOui : les ouvrir bout à bout, dans l'ordre de leur date de début.\nNon : ouvrir seulement le premier.", csvs.Count),
+                L.T("Fichiers déposés"), System.Windows.MessageBoxButton.YesNoCancel, System.Windows.MessageBoxImage.Question);
+            if (together == System.Windows.MessageBoxResult.Cancel)
+                return;
+            if (together == System.Windows.MessageBoxResult.Yes)
+            {
+                await _viewModel.LoadFilesEndToEndAsync(csvs);
                 return;
             }
         }

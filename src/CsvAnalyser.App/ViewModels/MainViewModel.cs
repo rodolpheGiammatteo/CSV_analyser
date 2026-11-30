@@ -213,7 +213,7 @@ public partial class MainViewModel : ObservableObject, IChannelHost
         }
         if (Dataset is not null && !ConfirmSaveChanges(L.T("d'ouvrir un autre fichier")))
             return;
-        if (await LoadCsvAsync(path, restoreSession: true))
+        if (await LoadCsvAsync([path], restoreSession: true))
         {
             ProjectPath = null;
             ResetHistory();
@@ -221,30 +221,45 @@ public partial class MainViewModel : ObservableObject, IChannelHost
         }
     }
 
-    /// <summary>Reads a CSV file; <paramref name="restoreSession"/> brings back the layout it had when last left.</summary>
-    private async Task<bool> LoadCsvAsync(string path, bool restoreSession)
+    /// <summary>
+    /// Reads one CSV file, or several put end to end (ordered by their start when they carry a date);
+    /// <paramref name="restoreSession"/> brings back the layout that file (or that set of files) had when last left.
+    /// </summary>
+    private async Task<bool> LoadCsvAsync(IReadOnlyList<string> paths, bool restoreSession)
     {
-        if (IsLoading)
+        if (IsLoading || paths.Count == 0)
             return false;
 
         SaveSession();
         IsLoading = true;
         LoadProgress = 0;
-        StatusText = L.F("Chargement de {0}…", Path.GetFileName(path));
-        var progress = new Progress<double>(p => LoadProgress = p * 100);
+        string current = paths[0];
         try
         {
-            var dataset = await Task.Run(() => CsvImporter.Load(path, progress));
+            var parts = new List<Dataset>();
+            for (int i = 0; i < paths.Count; i++)
+            {
+                current = paths[i];
+                StatusText = paths.Count == 1
+                    ? L.F("Chargement de {0}…", Path.GetFileName(current))
+                    : L.F("Chargement de {0} ({1}/{2})…", Path.GetFileName(current), i + 1, paths.Count);
+                int done = i;
+                var progress = new Progress<double>(p => LoadProgress = (done + p) * 100 / paths.Count);
+                string file = current;
+                parts.Add(await Task.Run(() => CsvImporter.Load(file, progress)));
+            }
+            var dataset = parts.Count == 1 ? parts[0] : DatasetConcat.Concatenate(DatasetConcat.OrderByStart(parts));
             ApplyDataset(dataset);
             IsLoading = false; // the compared files of the session load next
             if (restoreSession)
-                await RestoreSessionAsync(path);
-            _settings.LastDirectory = Path.GetDirectoryName(path);
+                await RestoreSessionAsync(dataset.SourceFiles);
+            _settings.LastDirectory = Path.GetDirectoryName(paths[0]);
             _settings.Save();
             return true;
         }
         catch (Exception ex)
         {
+            string path = current;
             StatusText = L.F("Impossible de lire {0} : {1}", Path.GetFileName(path), ex.Message);
             MessageBox.Show(ex.Message, L.T("Erreur de lecture"), MessageBoxButton.OK, MessageBoxImage.Error);
             return false;
@@ -289,7 +304,9 @@ public partial class MainViewModel : ObservableObject, IChannelHost
             OnPropertyChanged(nameof(HasAnnotations));
             OnPropertyChanged(nameof(HasZones));
             SelectedXAxis = timeOption ?? rowOption;
-            Title = $"{Path.GetFileName(dataset.FilePath)} — {AppInfo.FullTitle}";
+            Title = (dataset.IsConcatenated
+                ? L.F("{0} + {1} fichier(s)", Path.GetFileName(dataset.FilePath), dataset.SourceFiles.Count - 1)
+                : Path.GetFileName(dataset.FilePath)) + $" — {AppInfo.FullTitle}";
             StatusText = BuildStatus(dataset);
         }
         finally
@@ -309,6 +326,8 @@ public partial class MainViewModel : ObservableObject, IChannelHost
             status += L.F(" — début {0:dd/MM/yyyy HH:mm:ss}", origin);
         if (ds.IgnoredColumns.Count > 0)
             status += L.F(" — {0} colonne(s) texte ignorée(s)", ds.IgnoredColumns.Count);
+        if (ds.IsConcatenated)
+            status += L.F(" — {0} fichiers mis bout à bout", ds.SourceFiles.Count);
         return status;
     }
 

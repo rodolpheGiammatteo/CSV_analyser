@@ -589,6 +589,20 @@
     "Fichier déposé": "File dropped",
     "Les courbes calculées utilisent les colonnes du fichier ouvert, pas celles des fichiers ajoutés pour comparer.": "Computed curves use the columns of the open file, not those of the files added to compare.",
     "Fichiers à comparer introuvables (déplacés ou renommés ?) :\n{0}": "Files to compare not found (moved or renamed?):\n{0}",
-    "Comparaison": "Comparison"
+    "Comparaison": "Comparison",
+    "Ajouter à la suite du fichier ouvert…": "Append to the open file…",
+    "Ajouter à la suite du fichier ouvert": "Append to the open file",
+    "Un enregistrement arrêté puis repris : les fichiers sont mis bout à bout, dans l'ordre de leur date de début": "A recording stopped then resumed: the files are put end to end, in the order of their start date",
+    "Ouvrir des fichiers bout à bout…": "Open files end to end…",
+    "Ouvrir des fichiers bout à bout": "Open files end to end",
+    "Plusieurs fichiers d'un même enregistrement ouverts comme un seul, dans l'ordre de leur date de début": "Several files of one recording opened as one, in the order of their start date",
+    "Mettre ces {0} fichiers bout à bout, comme un seul enregistrement ?\n\nOui : les ouvrir bout à bout, dans l'ordre de leur date de début.\nNon : ouvrir seulement le premier.": "Put these {0} files end to end, as one recording?\n\nYes: open them end to end, in the order of their start date.\nNo: open only the first one.",
+    "Fichiers déposés": "Files dropped",
+    "d'ouvrir d'autres fichiers": "opening other files",
+    "Chargement de {0} ({1}/{2})…": "Loading {0} ({1}/{2})…",
+    "{0} + {1} fichier(s)": "{0} + {1} file(s)",
+    " — {0} fichiers mis bout à bout": " — {0} files put end to end",
+    "Fichiers à mettre à la suite introuvables (déplacés ou renommés ?) :\n{0}": "Files to append not found (moved or renamed?):\n{0}",
+    "Fichiers bout à bout": "Files end to end"
   }
 }
