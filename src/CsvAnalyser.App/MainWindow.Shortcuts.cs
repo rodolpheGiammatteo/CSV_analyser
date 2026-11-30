@@ -111,6 +111,8 @@ public partial class MainWindow
         return
         [
             new("file.open", file, "Ouvrir un fichier CSV ou un projet…", "Ctrl+O", Cmd(vm.OpenCommand)),
+            new("file.openCsv", file, "Ouvrir un fichier CSV…", "", Cmd(vm.OpenCsvCommand)),
+            new("file.openCompare", file, "Ouvrir des fichiers pour les comparer…", "", Cmd(vm.OpenCompareCommand)),
             new("file.recent", file, "Fichiers récents…", "", () => OnRecentMenu(RecentButton, new RoutedEventArgs())),
             new("file.compare", file, "Ajouter un fichier pour comparer…", "", Cmd(vm.AddCompareFileCommand)),
             new("file.append", file, "Ajouter à la suite du fichier ouvert…", "", Cmd(vm.AppendFilesCommand)),

@@ -51,6 +51,44 @@ public partial class MainViewModel
         }
     }
 
+    /// <summary>Just a CSV file (the dialog lists no project).</summary>
+    [RelayCommand(CanExecute = nameof(CanOpen))]
+    private async Task OpenCsvAsync()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = L.T("Ouvrir un fichier CSV"),
+            Filter = L.T("Fichiers CSV (*.csv;*.txt)|*.csv;*.txt|Tous les fichiers (*.*)|*.*"),
+        };
+        if (_settings.LastDirectory is { } dir && Directory.Exists(dir))
+            dialog.InitialDirectory = dir;
+        if (dialog.ShowDialog() == true)
+            await LoadFileAsync(dialog.FileName);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanOpen))]
+    private async Task OpenCompareAsync()
+    {
+        if (AskCsvFiles(L.T("Ouvrir des fichiers pour les comparer")) is { } files)
+            await LoadFilesToCompareAsync(files);
+    }
+
+    /// <summary>
+    /// Opens the first file (by name) and adds the others to compare with it, each on its own X axis.
+    /// A single file opens normally.
+    /// </summary>
+    public async Task LoadFilesToCompareAsync(IReadOnlyList<string> files)
+    {
+        if (IsLoading || files.Count == 0)
+            return;
+        var ordered = files.OrderBy(f => Path.GetFileName(f), StringComparer.CurrentCultureIgnoreCase).ToList();
+        await LoadFileAsync(ordered[0]);
+        if (Dataset is null || !string.Equals(Path.GetFullPath(Dataset.FilePath), Path.GetFullPath(ordered[0]), StringComparison.OrdinalIgnoreCase))
+            return; // not opened (cancelled, unreadable)
+        foreach (var file in ordered.Skip(1))
+            await AddCompareFileAsync(file);
+    }
+
     [RelayCommand(CanExecute = nameof(CanAddCompareFile))]
     private async Task AppendFilesAsync()
     {

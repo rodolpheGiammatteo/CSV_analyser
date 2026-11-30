@@ -93,29 +93,49 @@
                            ToolTip="Ouvrir un fichier CSV ou un projet"
                            controls:ShortcutHint.Action="file.open"
                            Command="{Binding OpenCommand}" />
-                <ui:Button x:Name="OpenMoreButton"
-                           Icon="{ui:SymbolIcon DocumentMultiple24}"
-                           ToolTip="Ouvrir plusieurs fichiers : bout à bout, à la suite du fichier ouvert, ou pour comparer"
-                           Click="OnOpenMoreMenu" />
-                <ui:Button x:Name="RecentButton"
-                           Icon="{ui:SymbolIcon History24}"
-                           ToolTip="Ouvrir un fichier récent"
-                           controls:ShortcutHint.Action="file.recent"
-                           Click="OnRecentMenu" />
-                <ui:Button Icon="{ui:SymbolIcon Save24}"
-                           ToolTip="Projet : enregistrer, ouvrir, appliquer une mise en page, exporter en CSV"
+                <!-- Attached to Ouvrir: every way to open files, the project and the export, in one menu. -->
+                <ui:Button x:Name="FileMenuButton"
+                           Margin="1,2,0,2"
+                           Padding="6,0"
+                           VerticalAlignment="Stretch"
+                           Appearance="Primary"
+                           Icon="{ui:SymbolIcon ChevronDown16}"
+                           ToolTip="Fichier : ouvrir un CSV ou un projet, plusieurs fichiers bout à bout ou pour les comparer, enregistrer le projet, exporter"
                            Click="OnOpenButtonMenu">
                     <ui:Button.ContextMenu>
                         <ContextMenu>
+                            <MenuItem Header="Ouvrir un fichier CSV…" controls:ShortcutHint.Action="file.openCsv"
+                                      Icon="{ui:SymbolIcon DocumentTable24}"
+                                      Command="{Binding OpenCsvCommand}" />
+                            <MenuItem Header="Ouvrir un projet…" controls:ShortcutHint.Action="file.openProject"
+                                      Icon="{ui:SymbolIcon DocumentData24}"
+                                      Command="{Binding OpenProjectCommand}" />
+                            <MenuItem Header="Ouvrir des fichiers bout à bout…" controls:ShortcutHint.Action="file.openEndToEnd"
+                                      ToolTip="Plusieurs fichiers d'un même enregistrement ouverts comme un seul, dans l'ordre de leur date de début"
+                                      Icon="{ui:SymbolIcon DocumentMultiple24}"
+                                      Command="{Binding OpenEndToEndCommand}" />
+                            <MenuItem Header="Ouvrir des fichiers pour les comparer…" controls:ShortcutHint.Action="file.openCompare"
+                                      ToolTip="Le premier fichier (par ordre de nom) sert de référence ; les autres sont tracés sur leur propre axe X, recalable"
+                                      Icon="{ui:SymbolIcon DocumentCopy24}"
+                                      Command="{Binding OpenCompareCommand}" />
+                            <Separator Visibility="{Binding HasData, Converter={StaticResource BoolToVisibility}}" />
+                            <MenuItem Header="Ajouter à la suite du fichier ouvert…" controls:ShortcutHint.Action="file.append"
+                                      ToolTip="Un enregistrement arrêté puis repris : les fichiers sont mis bout à bout, dans l'ordre de leur date de début"
+                                      Icon="{ui:SymbolIcon DocumentArrowRight24}"
+                                      Visibility="{Binding HasData, Converter={StaticResource BoolToVisibility}}"
+                                      Command="{Binding AppendFilesCommand}" />
+                            <MenuItem Header="Ajouter un fichier pour comparer…" controls:ShortcutHint.Action="file.compare"
+                                      ToolTip="Un autre enregistrement tracé sur son propre axe X, recalable, pour le comparer au fichier ouvert"
+                                      Icon="{ui:SymbolIcon DocumentAdd24}"
+                                      Visibility="{Binding HasData, Converter={StaticResource BoolToVisibility}}"
+                                      Command="{Binding AddCompareFileCommand}" />
+                            <Separator />
                             <MenuItem Header="Enregistrer le projet" controls:ShortcutHint.Action="file.save"
                                       Icon="{ui:SymbolIcon Save24}"
                                       Command="{Binding SaveProjectCommand}" />
                             <MenuItem Header="Enregistrer le projet sous…" controls:ShortcutHint.Action="file.saveAs"
                                       Icon="{ui:SymbolIcon SaveEdit24}"
                                       Command="{Binding SaveProjectAsCommand}" />
-                            <MenuItem Header="Ouvrir un projet…" controls:ShortcutHint.Action="file.openProject"
-                                      Icon="{ui:SymbolIcon FolderOpen24}"
-                                      Command="{Binding OpenProjectCommand}" />
                             <MenuItem Header="Ouvrir l'emplacement du fichier"
                                       ToolTip="Ouvre l'Explorateur sur le dossier du fichier CSV"
                                       Icon="{ui:SymbolIcon Folder24}"
@@ -137,6 +157,11 @@
                         </ContextMenu>
                     </ui:Button.ContextMenu>
                 </ui:Button>
+                <ui:Button x:Name="RecentButton"
+                           Icon="{ui:SymbolIcon History24}"
+                           ToolTip="Ouvrir un fichier récent"
+                           controls:ShortcutHint.Action="file.recent"
+                           Click="OnRecentMenu" />
                 <StackPanel Margin="16,2,0,2" Orientation="Horizontal">
                     <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Text="Axe X" />
                     <controls:SearchPicker Width="220"

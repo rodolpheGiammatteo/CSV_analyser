@@ -604,7 +604,12 @@
     " — {0} fichiers mis bout à bout": " — {0} files put end to end",
     "Fichiers à mettre à la suite introuvables (déplacés ou renommés ?) :\n{0}": "Files to append not found (moved or renamed?):\n{0}",
     "Fichiers bout à bout": "Files end to end",
-    "Ouvrir plusieurs fichiers : bout à bout, à la suite du fichier ouvert, ou pour comparer": "Open several files: end to end, after the open file, or to compare",
-    "Un autre enregistrement tracé sur son propre axe X, recalable, pour le comparer au fichier ouvert": "Another recording drawn on its own X axis, which can be shifted, to compare with the open file"
+    "Un autre enregistrement tracé sur son propre axe X, recalable, pour le comparer au fichier ouvert": "Another recording drawn on its own X axis, which can be shifted, to compare with the open file",
+    "Fichier : ouvrir un CSV ou un projet, plusieurs fichiers bout à bout ou pour les comparer, enregistrer le projet, exporter": "File: open a CSV or a project, several files end to end or to compare, save the project, export",
+    "Ouvrir un fichier CSV…": "Open a CSV file…",
+    "Ouvrir un fichier CSV": "Open a CSV file",
+    "Ouvrir des fichiers pour les comparer…": "Open files to compare…",
+    "Ouvrir des fichiers pour les comparer": "Open files to compare",
+    "Le premier fichier (par ordre de nom) sert de référence ; les autres sont tracés sur leur propre axe X, recalable": "The first file (by name) is the reference; the others are drawn on their own X axis, which can be shifted"
   }
 }
