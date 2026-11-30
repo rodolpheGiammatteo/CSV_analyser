@@ -112,6 +112,8 @@ public partial class MainWindow
         [
             new("file.open", file, "Ouvrir un fichier CSV ou un projet…", "Ctrl+O", Cmd(vm.OpenCommand)),
             new("file.openCsv", file, "Ouvrir un fichier CSV…", "", Cmd(vm.OpenCsvCommand)),
+            new("file.openAssistant", file, "Ouvrir avec l'assistant d'import…", "", Cmd(vm.OpenWithAssistantCommand)),
+            new("file.importSettings", file, "Réglages d'import du fichier ouvert…", "", Cmd(vm.EditImportSettingsCommand)),
             new("file.openCompare", file, "Ouvrir des fichiers pour les comparer…", "", Cmd(vm.OpenCompareCommand)),
             new("file.recent", file, "Fichiers récents…", "", ShowRecentMenu),
             new("file.menu", file, "Menu Fichier", "", () => ShowFileMenu(recentOnly: false)),

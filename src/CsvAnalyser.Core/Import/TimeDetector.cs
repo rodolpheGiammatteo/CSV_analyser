@@ -13,8 +13,38 @@ internal static class TimeDetector
     /// A date or time column may go back a few times (a clock resynced during the recording, see
     /// <see cref="AscendingRuns.IsMostlyAscending"/>): it is still the time, drawn as one line per ascending run.
     /// </summary>
-    public static TimeInfo? Detect(IReadOnlyList<Channel> channels, ColumnKind[] kinds)
+    public static TimeInfo? Detect(IReadOnlyList<Channel> channels, ColumnKind[] kinds,
+        string? forcedColumn = null, ColumnType forcedType = ColumnType.Auto)
     {
+        // The X axis chosen in the import assistant ("" = none: the row number).
+        if (forcedColumn is not null)
+        {
+            if (forcedColumn.Length == 0)
+                return null;
+            for (int i = 0; i < channels.Count; i++)
+            {
+                var ch = channels[i];
+                if (ch.SourceName != forcedColumn)
+                    continue;
+                double origin = FirstFinite(ch.Values);
+                switch (forcedType)
+                {
+                    case ColumnType.EpochSeconds:
+                        MakeRelative(ch, origin, 1);
+                        return new TimeInfo(ch, TimeKind.EpochSeconds, DateTimeOffset.FromUnixTimeMilliseconds((long)Math.Round(origin * 1000)).LocalDateTime);
+                    case ColumnType.EpochMilliseconds:
+                        MakeRelative(ch, origin, 1e-3);
+                        return new TimeInfo(ch, TimeKind.EpochMilliseconds, DateTimeOffset.FromUnixTimeMilliseconds((long)origin).LocalDateTime);
+                }
+                if (kinds[i] == ColumnKind.Date)
+                {
+                    MakeRelative(ch, origin, 1);
+                    return new TimeInfo(ch, TimeKind.DateTime, DateParser.Reference.AddSeconds(origin));
+                }
+                return new TimeInfo(ch, TimeKind.Numeric, null);
+            }
+        }
+
         for (int i = 0; i < channels.Count; i++)
         {
             var ch = channels[i];

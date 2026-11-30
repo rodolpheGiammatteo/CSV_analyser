@@ -123,7 +123,8 @@ public partial class MainViewModel
         var progress = new Progress<double>(p => LoadProgress = p * 100);
         try
         {
-            var dataset = await Task.Run(() => CsvImporter.Load(path, progress));
+            var importSettings = ImportSettingsFor(path); // its kind of file may have a profile
+            var dataset = await Task.Run(() => CsvImporter.Load(path, progress, settings: importSettings));
             // Both files dated: the compared one sits at its real time on the time axis.
             double timeShift = PrimarySource?.Dataset.Time?.Origin is { } p && dataset.Time?.Origin is { } o ? (o - p).TotalSeconds : 0;
             var source = new DataSource(dataset, Sources.Count, OnSourceOffsetChanged) { TimeShift = timeShift };

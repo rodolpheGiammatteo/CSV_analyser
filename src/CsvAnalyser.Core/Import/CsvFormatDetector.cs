@@ -15,26 +15,41 @@ public static partial class CsvFormatDetector
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
     }
 
-    public static CsvFormat Detect(string path)
+    public static CsvFormat Detect(string path, ImportSettings? settings = null)
     {
-        var encoding = DetectEncoding(path);
+        var encoding = settings?.Encoding is { Length: > 0 } name ? EncodingFromName(name) : DetectEncoding(path);
         var lines = ReadSample(path, encoding);
-        return Detect(lines, encoding);
+        return Detect(lines, encoding, settings);
     }
 
-    public static CsvFormat Detect(IReadOnlyList<string> lines, Encoding encoding)
+    /// <summary>"utf-8", "utf-16", "windows-1252"… (the import assistant's list).</summary>
+    public static Encoding EncodingFromName(string name) => name.ToLowerInvariant() switch
+    {
+        "utf-8" => new UTF8Encoding(false),
+        "utf-16" => Encoding.Unicode,
+        "utf-16be" => Encoding.BigEndianUnicode,
+        _ => Encoding.GetEncoding(name),
+    };
+
+    /// <summary>
+    /// The format of a sample of lines; <paramref name="settings"/> (import assistant) overrides what it sets:
+    /// separators, header, units and first data lines, and the type, name or unit of columns.
+    /// </summary>
+    public static CsvFormat Detect(IReadOnlyList<string> lines, Encoding encoding, ImportSettings? settings = null)
     {
         var nonEmpty = Enumerable.Range(0, lines.Count).Where(i => !string.IsNullOrWhiteSpace(lines[i])).ToList();
         if (nonEmpty.Count == 0)
             throw new InvalidDataException(L.T("Le fichier est vide."));
 
-        var (delimiter, fieldCount) = DetectDelimiter(lines, nonEmpty);
-        char decimalSeparator = DetectDecimalSeparator(lines, nonEmpty, delimiter, fieldCount);
+        var (delimiter, fieldCount) = settings?.Delimiter is char forced
+            ? (forced, CommonFieldCount(lines, nonEmpty, forced))
+            : DetectDelimiter(lines, nonEmpty);
+        char decimalSeparator = settings?.DecimalSeparator ?? DetectDecimalSeparator(lines, nonEmpty, delimiter, fieldCount);
         var dot = new NumberParser('.');
         var comma = new NumberParser(',');
         var numbers = decimalSeparator == ',' ? comma : dot;
 
-        int firstStructured = nonEmpty.First(i => FieldSplitter.Count(lines[i], delimiter) == fieldCount);
+        int firstStructured = nonEmpty.FirstOrDefault(i => FieldSplitter.Count(lines[i], delimiter) == fieldCount, nonEmpty[0]);
         var firstFields = FieldSplitter.SplitToStrings(lines[firstStructured], delimiter);
 
         int headerLine = -1;
@@ -65,6 +80,26 @@ public static partial class CsvFormatDetector
             headers = Enumerable.Range(1, fieldCount).Select(i => $"Colonne {i}") /* not translated: the name is the column key in projects */.ToArray();
         }
 
+        // Lines given in the import assistant (1-based, 0 = none).
+        if (settings?.HeaderLine is int h)
+        {
+            headerLine = h > 0 && h <= lines.Count ? h - 1 : -1;
+            headers = headerLine >= 0
+                ? Pad(FieldSplitter.SplitToStrings(lines[headerLine], delimiter), fieldCount)
+                : Enumerable.Range(1, fieldCount).Select(i => $"Colonne {i}").ToArray();
+            unitLine = -1;
+            unitRow = null;
+            firstDataLine = NextNonEmpty(nonEmpty, headerLine);
+        }
+        if (settings?.UnitLine is int u)
+        {
+            unitLine = u > 0 && u <= lines.Count ? u - 1 : -1;
+            unitRow = unitLine >= 0 ? Pad(FieldSplitter.SplitToStrings(lines[unitLine], delimiter), fieldCount) : null;
+            firstDataLine = NextNonEmpty(nonEmpty, Math.Max(headerLine, unitLine));
+        }
+        if (settings?.FirstDataLine is int f && f > 0)
+            firstDataLine = Math.Min(f - 1, lines.Count);
+
         if (firstDataLine < 0)
             firstDataLine = lines.Count;
 
@@ -85,6 +120,8 @@ public static partial class CsvFormatDetector
                 dateParsers[c] = null;
                 columnDecimals[c] = other.DecimalSeparator;
             }
+            if (settings?.Column(c) is { } cs)
+                ApplyColumnType(cs, samples[c], decimalSeparator, ref kinds[c], ref dateParsers[c], ref columnDecimals[c]);
         }
 
         var displayNames = new string[fieldCount];
@@ -94,6 +131,13 @@ public static partial class CsvFormatDetector
             var (name, headerUnit) = SplitNameAndUnit(headers[c]);
             displayNames[c] = string.IsNullOrWhiteSpace(name) ? $"Colonne {c + 1}" : name;
             units[c] = NormalizeUnit(unitRow is not null ? unitRow[c] : headerUnit);
+            if (settings?.Column(c) is { } cs)
+            {
+                if (!string.IsNullOrWhiteSpace(cs.Name))
+                    displayNames[c] = cs.Name.Trim();
+                if (cs.Unit is not null)
+                    units[c] = cs.Unit.Trim();
+            }
             if (string.IsNullOrWhiteSpace(headers[c]))
                 headers[c] = displayNames[c];
         }
@@ -113,20 +157,44 @@ public static partial class CsvFormatDetector
             DisplayNames = displayNames,
             Kinds = kinds,
             DateParsers = dateParsers,
-            TimeOfDay = Enumerable.Range(0, fieldCount).Any(c => IsTimeOfDay(kinds[c], samples[c]))
-                ? Enumerable.Range(0, fieldCount).Select(c => IsTimeOfDay(kinds[c], samples[c])).ToArray()
-                : null,
+            TimeOfDay = dateParsers.Any(p => p is { IsClock: true }) ? dateParsers.Select(p => p is { IsClock: true }).ToArray() : null,
+            ForcedTimeColumn = settings?.TimeColumn is int tc ? (tc >= 0 && tc < fieldCount ? headers[tc] : "") : null,
+            ForcedTimeType = settings?.TimeColumn is int t && t >= 0 && settings.Column(t) is { } tcs ? tcs.Type : ColumnType.Auto,
         };
     }
 
-    /// <summary>A date column whose values are only a time of day or a duration ("0:00", "14:05:30.25", "25:00:00").</summary>
-    private static bool IsTimeOfDay(ColumnKind kind, List<string> samples)
+    /// <summary>A column type chosen in the import assistant.</summary>
+    private static void ApplyColumnType(ColumnSetting cs, List<string> samples, char fileDecimal,
+        ref ColumnKind kind, ref DateParser? parser, ref char decimalSeparator)
     {
-        if (kind != ColumnKind.Date)
-            return false;
-        var nonEmpty = samples.Where(s => s.Trim().Length > 0).ToList();
-        return nonEmpty.Count > 0 && nonEmpty.All(s => DateParser.TryClock(s, out _));
+        switch (cs.Type)
+        {
+            case ColumnType.Number or ColumnType.EpochSeconds or ColumnType.EpochMilliseconds:
+                kind = ColumnKind.Numeric;
+                parser = null;
+                decimalSeparator = cs.Decimal ?? (kind == ColumnKind.Numeric && decimalSeparator != fileDecimal ? decimalSeparator : fileDecimal);
+                break;
+            case ColumnType.DateTime:
+                kind = ColumnKind.Date;
+                parser = !string.IsNullOrWhiteSpace(cs.DateFormat)
+                    ? DateParser.WithFormat(cs.DateFormat.Trim())
+                    : DateParser.TryCreate(samples) is { IsClock: false } detected ? detected : DateParser.Default;
+                break;
+            case ColumnType.Clock:
+                kind = ColumnKind.Date;
+                parser = DateParser.Clock;
+                break;
+            case ColumnType.Ignore:
+                kind = ColumnKind.Empty;
+                parser = null;
+                break;
+        }
     }
+
+    /// <summary>The most frequent number of fields per line for a given separator.</summary>
+    private static int CommonFieldCount(IReadOnlyList<string> lines, List<int> nonEmpty, char delimiter) =>
+        nonEmpty.Skip(nonEmpty.Count / 3).Select(i => FieldSplitter.Count(lines[i], delimiter))
+            .GroupBy(n => n).OrderByDescending(g => g.Count()).ThenByDescending(g => g.Key).Select(g => g.Key).DefaultIfEmpty(1).First();
 
     public static Encoding DetectEncoding(string path)
     {
@@ -156,7 +224,7 @@ public static partial class CsvFormatDetector
         }
     }
 
-    private static List<string> ReadSample(string path, Encoding encoding)
+    internal static List<string> ReadSample(string path, Encoding encoding)
     {
         var lines = new List<string>(SampleLineCount);
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);

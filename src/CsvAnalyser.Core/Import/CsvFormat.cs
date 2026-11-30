@@ -52,5 +52,11 @@ public sealed class CsvFormat
     /// </summary>
     public bool[]? TimeOfDay { get; init; }
 
+    /// <summary>The X axis chosen in the import assistant: a header ("" = none, the row number); null = detected.</summary>
+    public string? ForcedTimeColumn { get; init; }
+
+    /// <summary>How the chosen time column is read (Unix seconds or milliseconds, date, number).</summary>
+    public ColumnType ForcedTimeType { get; init; }
+
     public int ColumnCount => Headers.Length;
 }

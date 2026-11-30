@@ -8,10 +8,12 @@ public static class CsvImporter
     public const int DefaultBatchSize = 32_768;
     private const int ParallelChunk = 2_048;
 
-    public static Dataset Load(string path, IProgress<double>? progress = null, CancellationToken ct = default, int batchSize = DefaultBatchSize)
+    /// <summary>Reads a CSV file; <paramref name="settings"/> (import assistant, profile) overrides the detection.</summary>
+    public static Dataset Load(string path, IProgress<double>? progress = null, CancellationToken ct = default,
+        int batchSize = DefaultBatchSize, ImportSettings? settings = null)
     {
         var stopwatch = Stopwatch.StartNew();
-        var format = CsvFormatDetector.Detect(path);
+        var format = CsvFormatDetector.Detect(path, settings);
         var columns = Enumerable.Range(0, format.ColumnCount)
             .Where(c => format.Kinds[c] is ColumnKind.Numeric or ColumnKind.Date)
             .ToArray();
@@ -75,7 +77,7 @@ public static class CsvImporter
 
         var kinds = columns.Select(c => format.Kinds[c]).ToList();
         CombineDateAndTimeOfDay(format, columns, channels, kinds);
-        var time = TimeDetector.Detect(channels, kinds.ToArray());
+        var time = TimeDetector.Detect(channels, kinds.ToArray(), format.ForcedTimeColumn, format.ForcedTimeType);
         progress?.Report(1);
 
         return new Dataset

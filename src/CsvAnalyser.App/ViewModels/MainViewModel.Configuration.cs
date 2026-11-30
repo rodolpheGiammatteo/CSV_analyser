@@ -39,6 +39,7 @@ public partial class MainViewModel
             XAxis = SelectedXAxis?.Channel?.SourceName ?? "",
             GraphColumns = GraphColumns > 1 ? GraphColumns : null,
             XTimeFormat = XTimeFormat != CsvAnalyser.Core.Analysis.TimeAxisFormat.Seconds ? XTimeFormat.ToString() : null,
+            Import = _importSettings is { IsEmpty: false } import ? import.Clone() : null,
         };
         if (PlottedChannels.Count > 0 && PlotView?.XRange is { } x)
             config.XRange = new RangeConfig(x.Min, x.Max);
@@ -569,7 +570,7 @@ public partial class MainViewModel
         csv ??= AskForCsv(config);
         if (csv is null)
             return;
-        if (await LoadCsvAsync(ProjectFiles(csv, config), restoreSession: false))
+        if (await LoadCsvAsync(ProjectFiles(csv, config), restoreSession: false, forced: config.Import))
             await ApplyLoadedProjectAsync(config, path);
     }
 

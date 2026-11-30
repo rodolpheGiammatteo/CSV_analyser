@@ -1,0 +1,156 @@
+<ui:FluentWindow x:Class="CsvAnalyser.App.ImportWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:controls="clr-namespace:CsvAnalyser.App.Controls"
+                 xmlns:vm="clr-namespace:CsvAnalyser.App.ViewModels"
+                 mc:Ignorable="d"
+                 d:DataContext="{d:DesignInstance Type=vm:ImportViewModel}"
+                 Title="Assistant d'import"
+                 Width="1180"
+                 Height="780"
+                 MinWidth="760"
+                 MinHeight="520"
+                 ShowInTaskbar="False"
+                 WindowStartupLocation="CenterOwner"
+                 ExtendsContentIntoTitleBar="True"
+                 controls:UiScaling.ScaleWindow="True"
+                 WindowBackdropType="None"
+                 Background="{DynamicResource ApplicationBackgroundBrush}"
+                 WindowCornerPreference="Round">
+    <ui:FluentWindow.Resources>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
+        <Style x:Key="Section" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,10,0,4" />
+        </Style>
+    </ui:FluentWindow.Resources>
+
+    <Grid Background="{DynamicResource ApplicationBackgroundBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="2*" />
+            <RowDefinition Height="3*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0" Title="Assistant d'import" ShowMinimize="False" />
+
+        <!-- File, reason, file settings -->
+        <StackPanel Grid.Row="1" Margin="20,0,20,0">
+            <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" Foreground="#D13438" Text="{Binding Doubt}"
+                       Visibility="{Binding HasDoubt, Converter={StaticResource BoolToVisibility}}" />
+            <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource AppSecondaryTextBrush}" Text="{Binding DetectedSummary}" />
+            <WrapPanel Margin="0,8,0,0">
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
+                    <TextBlock Style="{StaticResource Label}" Text="Encodage" />
+                    <ComboBox MinWidth="150" ItemsSource="{x:Static vm:ImportViewModel.Encodings}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Encoding}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
+                    <TextBlock Style="{StaticResource Label}" Text="Séparateur" />
+                    <ComboBox MinWidth="120" ItemsSource="{x:Static vm:ImportViewModel.Delimiters}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Delimiter}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
+                    <TextBlock Style="{StaticResource Label}" Text="Décimale" />
+                    <ComboBox MinWidth="120" ItemsSource="{x:Static vm:ImportViewModel.Decimals}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Decimal}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
+                    <TextBlock Style="{StaticResource Label}" Text="Ligne d'en-tête" />
+                    <ui:TextBox Width="70" PlaceholderText="auto" Text="{Binding HeaderLine, UpdateSourceTrigger=PropertyChanged}"
+                                ToolTip="Numéro de la ligne des noms de colonnes (0 = pas d'en-tête), vide = détectée" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
+                    <TextBlock Style="{StaticResource Label}" Text="Ligne des unités" />
+                    <ui:TextBox Width="70" PlaceholderText="auto" Text="{Binding UnitLine, UpdateSourceTrigger=PropertyChanged}"
+                                ToolTip="Numéro de la ligne des unités (0 = aucune), vide = détectée" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
+                    <TextBlock Style="{StaticResource Label}" Text="Premières valeurs" />
+                    <ui:TextBox Width="70" PlaceholderText="auto" Text="{Binding FirstDataLine, UpdateSourceTrigger=PropertyChanged}"
+                                ToolTip="Numéro de la première ligne de valeurs, vide = juste après l'en-tête et les unités" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
+                    <TextBlock Style="{StaticResource Label}" Text="Axe X" />
+                    <ComboBox MinWidth="180" ItemsSource="{Binding TimeChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding TimeColumn}"
+                              ToolTip="La colonne de temps (axe X par défaut)" />
+                </StackPanel>
+            </WrapPanel>
+            <TextBlock TextWrapping="Wrap" Foreground="#D13438" Text="{Binding Error}" />
+        </StackPanel>
+
+        <!-- Raw lines -->
+        <DockPanel Grid.Row="2" Margin="20,0,20,0">
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Section}" Text="Le fichier tel quel  (▶ en-tête, u unités, · premières valeurs)" />
+            <TextBox IsReadOnly="True" FontFamily="Consolas" FontSize="12" TextWrapping="NoWrap"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                     Text="{Binding RawText, Mode=OneWay}" />
+        </DockPanel>
+
+        <!-- Columns and decoded rows -->
+        <Grid Grid.Row="3" Margin="20,0,20,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="560" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <DockPanel Grid.Column="0">
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Section}" Text="Colonnes : nom, unité et type (vide = détecté)" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Columns}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:ImportColumnViewModel}">
+                                <Grid Margin="0,2,8,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="28" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="70" />
+                                        <ColumnDefinition Width="170" />
+                                        <ColumnDefinition Width="130" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource AppSecondaryTextBrush}" Text="{Binding Number}" />
+                                    <ui:TextBox Grid.Column="1" Margin="0,0,4,0" PlaceholderText="{Binding DetectedName}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                                ToolTip="{Binding DetectedText}" />
+                                    <ui:TextBox Grid.Column="2" Margin="0,0,4,0" PlaceholderText="unité" Text="{Binding Unit, UpdateSourceTrigger=PropertyChanged}" />
+                                    <ComboBox Grid.Column="3" Margin="0,0,4,0" ItemsSource="{x:Static vm:ImportViewModel.Types}"
+                                              SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Type}"
+                                              ToolTip="{Binding DetectedText}" />
+                                    <TextBlock Grid.Column="4" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource AppSecondaryTextBrush}" Text="{Binding DetectedText}" ToolTip="{Binding DetectedText}"
+                                               Visibility="{Binding NeedsFormat, Converter={StaticResource InverseBoolToVisibility}}" />
+                                    <ui:TextBox Grid.Column="4" PlaceholderText="dd/MM/yyyy HH:mm:ss" Text="{Binding DateFormat, UpdateSourceTrigger=PropertyChanged}"
+                                                ToolTip="Format exact de la date : dd jour, MM mois, yyyy année, HH heure, mm minute, ss seconde, fff millisecondes. Vide = reconnu automatiquement"
+                                                Visibility="{Binding NeedsFormat, Converter={StaticResource BoolToVisibility}}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+            <DockPanel Grid.Column="2">
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Section}" Text="Lecture des premières lignes  (⚠ = valeur illisible)" />
+                <DataGrid ItemsSource="{Binding Decoded}" AutoGenerateColumns="True" IsReadOnly="True"
+                          HeadersVisibility="Column" CanUserSortColumns="False" FontFamily="Consolas" FontSize="12" />
+            </DockPanel>
+        </Grid>
+
+        <!-- Profile and buttons -->
+        <DockPanel Grid.Row="4" Margin="20,12,20,16" LastChildFill="False">
+            <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center" Content="Utiliser ces réglages pour les fichiers"
+                      IsChecked="{Binding SaveProfile}" />
+            <ui:TextBox DockPanel.Dock="Left" Width="260" Margin="8,0,0,0" Text="{Binding ProfilePattern, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="Les fichiers dont le nom correspond (* = n'importe quel texte) s'ouvriront avec ces réglages"
+                        IsEnabled="{Binding SaveProfile}" />
+            <ui:Button DockPanel.Dock="Right" Margin="8,0,0,0" MinWidth="110" Appearance="Primary" Content="Ouvrir" Click="OnOpen" />
+            <ui:Button DockPanel.Dock="Right" Margin="8,0,0,0" MinWidth="100" Content="Annuler" IsCancel="True" Click="OnCancel" />
+            <ui:Button DockPanel.Dock="Right" Content="Détection automatique" Icon="{ui:SymbolIcon ArrowReset24}"
+                       ToolTip="Revenir à ce que l'application détecte seule" Click="OnReset" />
+        </DockPanel>
+    </Grid>
+</ui:FluentWindow>

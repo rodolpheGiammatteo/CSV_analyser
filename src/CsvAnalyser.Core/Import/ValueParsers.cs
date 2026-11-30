@@ -72,6 +72,19 @@ public sealed class DateParser
 
     public bool IsClock => _clock;
 
+    private readonly string? _exact;
+
+    /// <summary>Dates as written in French, ISO or English (when the samples did not say which).</summary>
+    public static DateParser Default { get; } = new(CultureInfo.GetCultureInfo("fr-FR"), false);
+
+    /// <summary>An exact .NET format chosen in the import assistant ("dd/MM/yyyy HH:mm:ss.fff").</summary>
+    public static DateParser WithFormat(string format) => new(CultureInfo.InvariantCulture, false, exact: format);
+
+    private DateParser(CultureInfo culture, bool commaToDot, string exact) : this(culture, commaToDot)
+    {
+        _exact = exact;
+    }
+
     /// <summary>Numbers ("1,5", "1796036275") are not dates: a date has a ":" or two "/", "-" or "." or letters.</summary>
     public static bool LooksLikeDate(string text)
     {
@@ -117,6 +130,10 @@ public sealed class DateParser
             return double.NaN;
         if (_clock)
             return TryClock(text, out double clock) ? clock : double.NaN;
+        if (_exact is not null)
+            return DateTime.TryParseExact(text.Trim(), _exact, _culture, DateTimeStyles.AllowWhiteSpaces, out var exact)
+                ? (exact - Reference).TotalSeconds
+                : double.NaN;
 
         DateTime dt;
         bool ok;

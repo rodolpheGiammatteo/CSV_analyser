@@ -47,6 +47,9 @@ public sealed class ViewConfiguration
     /// <summary>Markers, highlighted zones and notes on a point (restored only on the same file).</summary>
     public List<AnnotationConfig>? Annotations { get; set; }
 
+    /// <summary>How the file was read when the import assistant was used (null = automatic or its profile).</summary>
+    public CsvAnalyser.Core.Import.ImportSettings? Import { get; set; }
+
     /// <summary>Labels of the time axis: Minutes, Hours, ClockTime or DateTime (null = seconds).</summary>
     public string? XTimeFormat { get; set; }
 

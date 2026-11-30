@@ -29,6 +29,11 @@ public partial class MainWindow : FluentWindow
             new CurveSettingsWindow(item, GraphLayout.AxisChoices(item, viewModel.BuildLayout()), viewModel.IsXPointCloud) { Owner = this }.ShowDialog();
         PlaceCursorCard();
         SetupShortcuts();
+        viewModel.ShowImportAssistant = (path, initial, doubt, pattern) =>
+        {
+            var window = new ImportWindow(new ViewModels.ImportViewModel(path, initial, doubt, pattern)) { Owner = this };
+            return window.ShowDialog() == true && window.Result is { } result ? (result, window.Profile) : null;
+        };
         viewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MainViewModel.CursorPanelPlacement))
@@ -247,6 +252,8 @@ public partial class MainWindow : FluentWindow
         menu.Items.Add(recent);
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Ouvrir un fichier CSV…", SymbolRegular.DocumentTable24, vm.OpenCsvCommand, "file.openCsv"));
+        menu.Items.Add(Item("Ouvrir avec l'assistant d'import…", SymbolRegular.TableSettings24, vm.OpenWithAssistantCommand, "file.openAssistant",
+            "Choisir comment lire un fichier mal reconnu : séparateurs, lignes d'en-tête, type de chaque colonne, format des dates"));
         menu.Items.Add(Item("Ouvrir un projet…", SymbolRegular.DocumentData24, vm.OpenProjectCommand, "file.openProject"));
         menu.Items.Add(Item("Ouvrir des fichiers bout à bout…", SymbolRegular.DocumentMultiple24, vm.OpenEndToEndCommand, "file.openEndToEnd",
             "Plusieurs fichiers d'un même enregistrement ouverts comme un seul, dans l'ordre de leur date de début"));
@@ -259,6 +266,9 @@ public partial class MainWindow : FluentWindow
                 "Un enregistrement arrêté puis repris : les fichiers sont mis bout à bout, dans l'ordre de leur date de début"));
             menu.Items.Add(Item("Ajouter un fichier pour comparer…", SymbolRegular.DocumentAdd24, vm.AddCompareFileCommand, "file.compare",
                 "Un autre enregistrement tracé sur son propre axe X, recalable, pour le comparer au fichier ouvert"));
+            if (vm.Dataset is { IsConcatenated: false })
+                menu.Items.Add(Item("Réglages d'import du fichier ouvert…", SymbolRegular.TableSettings24, vm.EditImportSettingsCommand, "file.importSettings",
+                    "Relire le fichier ouvert avec d'autres réglages, en gardant la mise en page"));
             menu.Items.Add(new Separator());
             menu.Items.Add(Item("Enregistrer le projet", SymbolRegular.Save24, vm.SaveProjectCommand, "file.save"));
             menu.Items.Add(Item("Enregistrer le projet sous…", SymbolRegular.SaveEdit24, vm.SaveProjectAsCommand, "file.saveAs"));

@@ -272,7 +272,8 @@ public partial class MainViewModel : ObservableObject, IChannelHost
     /// Reads one CSV file, or several put end to end (ordered by their start when they carry a date);
     /// <paramref name="restoreSession"/> brings back the layout that file (or that set of files) had when last left.
     /// </summary>
-    private async Task<bool> LoadCsvAsync(IReadOnlyList<string> paths, bool restoreSession)
+    /// <param name="forced">Import settings for the (first) file: assistant, project; else its profile, else its session's.</param>
+    private async Task<bool> LoadCsvAsync(IReadOnlyList<string> paths, bool restoreSession, ImportSettings? forced = null)
     {
         if (IsLoading || paths.Count == 0)
             return false;
@@ -284,6 +285,7 @@ public partial class MainViewModel : ObservableObject, IChannelHost
         try
         {
             var parts = new List<Dataset>();
+            ImportSettings? firstSettings = null;
             for (int i = 0; i < paths.Count; i++)
             {
                 current = paths[i];
@@ -293,9 +295,37 @@ public partial class MainViewModel : ObservableObject, IChannelHost
                 int done = i;
                 var progress = new Progress<double>(p => LoadProgress = (done + p) * 100 / paths.Count);
                 string file = current;
-                parts.Add(await Task.Run(() => CsvImporter.Load(file, progress)));
+                var settings = (i == 0 ? forced : null) ?? ImportSettingsFor(file)
+                    ?? (paths.Count == 1 && restoreSession ? SessionStore.TryLoad(paths)?.Import : null);
+                Dataset part;
+                try
+                {
+                    part = await Task.Run(() => CsvImporter.Load(file, progress, settings: settings));
+                }
+                catch (Exception ex) when (paths.Count == 1 && ex is IOException or InvalidDataException or FormatException
+                    or ArgumentException or IndexOutOfRangeException or NotSupportedException)
+                {
+                    // Unreadable as detected: the assistant may find the right settings.
+                    if (AskImportSettings(file, settings, L.F("La lecture automatique a échoué : {0}", ex.Message)) is not { } chosen)
+                        throw;
+                    settings = chosen;
+                    part = await Task.Run(() => CsvImporter.Load(file, progress, settings: settings));
+                }
+                // Read automatically but probably wrong: offer the assistant (once).
+                if (paths.Count == 1 && settings is null && ImportCheck.Doubt(part) is { } doubt
+                    && MessageBox.Show(L.F("« {0} » semble mal lu : {1}.\n\nOuvrir l'assistant d'import pour choisir comment le lire ?", Path.GetFileName(file), doubt),
+                        L.T("Lecture du fichier"), MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes
+                    && AskImportSettings(file, null, L.F("Détection douteuse : {0}.", doubt)) is { } better)
+                {
+                    settings = better;
+                    part = await Task.Run(() => CsvImporter.Load(file, progress, settings: settings));
+                }
+                if (i == 0)
+                    firstSettings = settings;
+                parts.Add(part);
             }
             var dataset = parts.Count == 1 ? parts[0] : DatasetConcat.Concatenate(DatasetConcat.OrderByStart(parts));
+            _importSettings = parts.Count == 1 ? firstSettings : null;
             ApplyDataset(dataset);
             IsLoading = false; // the compared files of the session load next
             if (restoreSession)
