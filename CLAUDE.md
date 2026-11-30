@@ -26,9 +26,9 @@ The app icon is drawn in code by `tools/makeicon.cs` (same design as `src/CsvAna
 ## Architecture
 
 - **`src/CsvAnalyser.Core`** (no UI dependency): CSV import and data model.
-  - `CsvFormatDetector` guesses encoding (BOM / UTF-8 / Windows-1252), delimiter (scored by field-count consistency × numeric ratio, so `1,5;2,3` is detected as `;` + decimal `,`), decimal separator, header line after an optional preamble, an optional units row, `[unit]` in headers, and per-column kind (Numeric / Date / Text / Empty).
+  - `CsvFormatDetector` guesses encoding (BOM / UTF-8 / Windows-1252), delimiter (scored by field-count consistency × numeric ratio, so `1,5;2,3` is detected as `;` + decimal `,`), decimal separator, header line after an optional preamble, an optional units row, `[unit]` in headers (or a short `(unit)` ending the name: a letter, % or °, no space), and per-column kind (Numeric / Date / Text / Empty); a column that is not numeric with the file's decimal separator but is with the other one (quoted `"0,037"` in a comma-separated file) gets its own (`CsvFormat.ColumnDecimals`, `DecimalOf`).
   - `CsvImporter` reads batches of lines and parses each batch with `Parallel.For` while the next batch is being read, writing straight into one `double[]` per column (~1 s for 400 MB). Invalid, empty and infinite values become `NaN`. Text columns are dropped and listed in `Dataset.IgnoredColumns`.
-  - `TimeDetector` picks the default X axis and converts date/epoch columns **in place** to seconds relative to the first sample (`TimeInfo.Origin` keeps the absolute start).
+  - `TimeDetector` picks the default X axis (a first column of increasing Unix seconds or milliseconds is the time even without a time-like name) and converts date/epoch columns **in place** to seconds relative to the first sample (`TimeInfo.Origin` keeps the absolute start).
   - `Channel.SourceName` (raw header) is the stable key for future configuration mapping; `DisplayName`/`Unit` are editable.
 - **`src/CsvAnalyser.App`** (WPF + WPF-UI Fluent controls + ScottPlot 5 + CommunityToolkit.Mvvm):
   - `MainViewModel` owns the dataset, curve list, X axis choice and theme, and raises `PlotChanged` events.

@@ -134,6 +134,58 @@ public sealed class CsvImporterTests : IDisposable
     }
 
     [Fact]
+    public void QuotedCommaDecimals_InCommaSeparatedFile_UnnamedEpochColumn()
+    {
+        // A logger that quotes every field: time in Unix seconds with a dot, measurements with a decimal comma.
+        var ds = Load("""
+            "","Courant PAC Dernier (A)","Courant PAC Moy. (A)"
+            "1796036275.387","0,037","0,037"
+            "1796036275.487","-0,587","-0,587"
+            "1796036275.587","",""
+            "1796036275.687","1,106","1,2"
+            """);
+
+        Assert.Equal(',', ds.Format.Delimiter);
+        Assert.Empty(ds.IgnoredColumns);
+        Assert.NotNull(ds.Time);
+        Assert.Equal(TimeKind.EpochSeconds, ds.Time.Kind);
+        Assert.Equal(0.3, ds.Time.Channel.Values[3], 6);
+        var last = Get(ds, "Courant PAC Dernier");
+        Assert.Equal("A", last.Unit);
+        Assert.Equal([0.037, -0.587, double.NaN, 1.106], last.Values);
+        Assert.Equal(1.2, Get(ds, "Courant PAC Moy.").Values[3]);
+    }
+
+    [Theory]
+    [InlineData("Courant (A)", "Courant", "A")]
+    [InlineData("Température (°C)", "Température", "°C")]
+    [InlineData("Ouverture (%)", "Ouverture", "%")]
+    [InlineData("Vitesse (m/s)", "Vitesse", "m/s")]
+    [InlineData("Capteur (1)", "Capteur (1)", "")]
+    [InlineData("Pression (avant filtre)", "Pression (avant filtre)", "")]
+    [InlineData("Débit [l/min]", "Débit", "l/min")]
+    public void UnitInBracketsOrShortParentheses(string header, string name, string unit)
+    {
+        Assert.Equal((name, unit), CsvFormatDetector.SplitNameAndUnit(header));
+    }
+
+    [Fact]
+    public void UnnamedFirstColumn_EpochMilliseconds_IsTheTime()
+    {
+        var ds = Load("Colonne;Mesure\n1796036275387;1,5\n1796036275487;2,5\n");
+        Assert.Equal(TimeKind.EpochMilliseconds, ds.Time!.Kind);
+        Assert.Equal(0.1, ds.Time.Channel.Values[1], 9);
+    }
+
+    [Fact]
+    public void FirstColumnOfSmallIncreasingNumbers_StaysANumericAxis()
+    {
+        var ds = Load("Index;Mesure\n1;1,5\n2;2,5\n3;3,5\n");
+        Assert.Equal(TimeKind.Numeric, ds.Time!.Kind);
+        Assert.Equal(1, ds.Time.Channel.Values[0]);
+    }
+
+    [Fact]
     public void EpochMilliseconds_ConvertedToRelativeSeconds()
     {
         var ds = Load("timestamp;v\n1700000000000;1\n1700000000250;2\n");

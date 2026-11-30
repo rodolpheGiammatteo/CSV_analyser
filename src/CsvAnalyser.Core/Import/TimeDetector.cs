@@ -49,8 +49,24 @@ internal static class TimeDetector
             return new TimeInfo(ch, TimeKind.Numeric, null);
         }
 
-        if (channels.Count > 0 && kinds[0] == ColumnKind.Numeric && channels[0].IsSortedAscending && channels[0].Values[^1] > channels[0].Values[0])
-            return new TimeInfo(channels[0], TimeKind.Numeric, null);
+        if (channels.Count > 0 && kinds[0] == ColumnKind.Numeric && IsTimeLike(channels[0]))
+        {
+            // A first column holding Unix time without a time-like name (some loggers leave its header empty).
+            var first = channels[0];
+            double origin = FirstFinite(first.Values);
+            if (origin >= 1e12 && origin < 1e13)
+            {
+                MakeRelative(first, origin, 1e-3);
+                return new TimeInfo(first, TimeKind.EpochMilliseconds, DateTimeOffset.FromUnixTimeMilliseconds((long)origin).LocalDateTime);
+            }
+            if (origin >= 1e9 && origin < 1e10)
+            {
+                MakeRelative(first, origin, 1);
+                return new TimeInfo(first, TimeKind.EpochSeconds, DateTimeOffset.FromUnixTimeMilliseconds((long)Math.Round(origin * 1000)).LocalDateTime);
+            }
+            if (first.IsSortedAscending && first.Values[^1] > first.Values[0])
+                return new TimeInfo(first, TimeKind.Numeric, null);
+        }
 
         return null;
     }

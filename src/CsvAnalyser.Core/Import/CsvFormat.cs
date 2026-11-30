@@ -19,6 +19,14 @@ public sealed class CsvFormat
 
     public required char DecimalSeparator { get; init; }
 
+    /// <summary>
+    /// Decimal separator of each column when it differs from <see cref="DecimalSeparator"/> (null = the same for all):
+    /// a logger may write its time with a dot and its measurements with a comma in quotes ("0,037").
+    /// </summary>
+    public char[]? ColumnDecimals { get; init; }
+
+    public char DecimalOf(int column) => ColumnDecimals is { } d && column < d.Length ? d[column] : DecimalSeparator;
+
     /// <summary>Raw line index of the header, or -1 when the file has none.</summary>
     public required int HeaderLineIndex { get; init; }
 

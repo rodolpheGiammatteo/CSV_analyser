@@ -71,8 +71,21 @@ public static partial class CsvFormatDetector
         var samples = CollectSamples(lines, nonEmpty, firstDataLine, delimiter, fieldCount);
         var kinds = new ColumnKind[fieldCount];
         var dateParsers = new DateParser?[fieldCount];
+        var columnDecimals = new char[fieldCount];
+        var other = decimalSeparator == ',' ? dot : comma;
         for (int c = 0; c < fieldCount; c++)
+        {
             (kinds[c], dateParsers[c]) = ClassifyColumn(headers[c], samples[c], numbers);
+            columnDecimals[c] = decimalSeparator;
+            // Not numbers with the file's separator, but numbers with the other one (quoted "0,037" in a
+            // comma-separated file): that column is read with its own separator.
+            if (kinds[c] == ColumnKind.Text && ClassifyColumn(headers[c], samples[c], other).Item1 == ColumnKind.Numeric)
+            {
+                kinds[c] = ColumnKind.Numeric;
+                dateParsers[c] = null;
+                columnDecimals[c] = other.DecimalSeparator;
+            }
+        }
 
         var displayNames = new string[fieldCount];
         var units = new string[fieldCount];
@@ -91,6 +104,7 @@ public static partial class CsvFormatDetector
             Encoding = encoding,
             Delimiter = delimiter,
             DecimalSeparator = decimalSeparator,
+            ColumnDecimals = columnDecimals.All(d => d == decimalSeparator) ? null : columnDecimals,
             HeaderLineIndex = headerLine,
             UnitLineIndex = unitLine,
             FirstDataLineIndex = firstDataLine,
@@ -250,13 +264,19 @@ public static partial class CsvFormatDetector
         return dateParser is not null ? (ColumnKind.Date, dateParser) : (ColumnKind.Text, null);
     }
 
-    /// <summary>"Vitesse [km/h]" → ("Vitesse", "km/h").</summary>
+    /// <summary>
+    /// "Vitesse [km/h]" → ("Vitesse", "km/h"); also "Courant (A)" → ("Courant", "A") when the parentheses end the
+    /// name and hold a short unit (a letter, % or °, no space): "Capteur (1)" or "Pression (avant filtre)" stay whole.
+    /// </summary>
     public static (string Name, string Unit) SplitNameAndUnit(string header)
     {
         var match = UnitInBrackets().Match(header);
-        return match.Success
-            ? (match.Groups["name"].Value.Trim(), match.Groups["unit"].Value.Trim())
-            : (header.Trim(), "");
+        if (match.Success)
+            return (match.Groups["name"].Value.Trim(), match.Groups["unit"].Value.Trim());
+        match = UnitInParentheses().Match(header);
+        if (match.Success && match.Groups["name"].Value.Trim().Length > 0)
+            return (match.Groups["name"].Value.Trim(), match.Groups["unit"].Value.Trim());
+        return (header.Trim(), "");
     }
 
     private static string NormalizeUnit(string unit)
@@ -306,4 +326,7 @@ public static partial class CsvFormatDetector
 
     [GeneratedRegex(@"^(?<name>.*?)\s*\[(?<unit>[^\[\]]*)\]\s*$")]
     private static partial Regex UnitInBrackets();
+
+    [GeneratedRegex(@"^(?<name>.*?)\s*\((?<unit>(?=[^()\s]*[\p{L}%°µ])[^()\s]{1,12})\)\s*$")]
+    private static partial Regex UnitInParentheses();
 }

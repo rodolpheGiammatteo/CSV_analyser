@@ -18,7 +18,10 @@ public static class CsvImporter
 
         var batches = new List<double[][]>();
         var batchLengths = new List<int>();
-        var numbers = new NumberParser(format.DecimalSeparator);
+        // One parser per column: a column may use the other decimal separator (see CsvFormat.ColumnDecimals).
+        var dot = new NumberParser('.');
+        var comma = new NumberParser(',');
+        var numbers = columns.Select(c => format.DecimalOf(c) == ',' ? comma : dot).ToArray();
 
         using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 16, FileOptions.SequentialScan))
         using (var reader = new StreamReader(stream, format.Encoding, detectEncodingFromByteOrderMarks: true, bufferSize: 1 << 20))
@@ -99,7 +102,7 @@ public static class CsvImporter
         return lines.ToArray();
     }
 
-    private static double[][] ParseBatch(string[] lines, CsvFormat format, int[] columns, NumberParser numbers, CancellationToken ct)
+    private static double[][] ParseBatch(string[] lines, CsvFormat format, int[] columns, NumberParser[] numbers, CancellationToken ct)
     {
         int n = lines.Length;
         var result = new double[columns.Length][];
@@ -125,7 +128,7 @@ public static class CsvImporter
                         continue;
                     }
                     var field = line[ranges[c]];
-                    result[k][i] = format.DateParsers[c] is { } dates ? dates.Parse(field) : numbers.Parse(field);
+                    result[k][i] = format.DateParsers[c] is { } dates ? dates.Parse(field) : numbers[k].Parse(field);
                 }
             }
         });
