@@ -322,11 +322,62 @@ public partial class MainViewModel
         }
         else
         {
+            RenameReferences([editing.Channel.SourceName, editing.Name], def.Name, editing);
             ReplaceItem(editing, item);
             RecomputeDependents(item);
             StatusText = L.F("Courbe calculée modifiée : {0}", def.Name);
         }
         return null;
+    }
+
+    /// <summary>
+    /// A computed curve renamed in its settings window: its name becomes the name of its calculation, and the formulas
+    /// and filters of the other computed curves that use it follow.
+    /// </summary>
+    public void ApplyComputedRename(ChannelItemViewModel item)
+    {
+        if (item.Definition is not { } def || !Channels.Contains(item))
+            return;
+        string name = item.Name.Trim();
+        if (name.Length == 0 || name == def.Name)
+            return;
+        if (Channels.Any(c => c != item && (c.Channel.SourceName == name || c.Name == name)))
+        {
+            StatusText = L.F("Une courbe s'appelle déjà « {0} ».", name);
+            return;
+        }
+        var renamedDef = def.Clone();
+        renamedDef.Name = name;
+        renamedDef.Unit = item.Unit;
+        RenameReferences([def.Name, item.Channel.SourceName], name, item);
+        ReplaceItem(item, CreateComputedItem(renamedDef, item.Channel.Values));
+    }
+
+    /// <summary>
+    /// The other computed curves that use <paramref name="renamed"/> (by one of <paramref name="oldNames"/>) get
+    /// <paramref name="newName"/> in their formula or as their filtered curve; their values do not change.
+    /// </summary>
+    private void RenameReferences(IReadOnlyList<string> oldNames, string newName, ChannelItemViewModel renamed)
+    {
+        var names = oldNames.Where(n => n.Length > 0 && n != newName).Distinct().ToList();
+        if (names.Count == 0)
+            return;
+        foreach (var item in ComputedChannels.Where(c => c != renamed).ToList())
+        {
+            var def = item.Definition!;
+            if (!UsesCurve(def, renamed))
+                continue;
+            var updated = def.Clone();
+            if (updated.Kind == ComputedCurveConfig.Formula)
+                foreach (var old in names)
+                    updated.Expression = updated.Expression?.Replace("[" + old + "]", "[" + newName + "]", StringComparison.Ordinal);
+            else if (updated.Source is { } source && names.Contains(source))
+                updated.Source = newName;
+            var replacement = CreateComputedItem(updated, item.Channel.Values);
+            replacement.Channel.DisplayName = item.Name;
+            replacement.Channel.Unit = item.Unit;
+            ReplaceItem(item, replacement);
+        }
     }
 
     private ChannelItemViewModel CreateComputedItem(ComputedCurveConfig def, double[] values) =>

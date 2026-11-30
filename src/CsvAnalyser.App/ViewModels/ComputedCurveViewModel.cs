@@ -140,6 +140,9 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
 
     partial void OnKindChanged(string value)
     {
+        // "From this curve" then Formule: the formula starts with the curve chosen.
+        if (value == ComputedCurveConfig.Formula && string.IsNullOrWhiteSpace(Expression) && Source is not null)
+            Expression = Reference(Source);
         ParameterText = DefaultParameter(value);
         SuggestNameAndUnit();
     }

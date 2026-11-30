@@ -26,7 +26,10 @@ public partial class MainWindow : FluentWindow
         viewModel.EditAnnotationRequested += (_, annotation) =>
             new AnnotationSettingsWindow(annotation, viewModel) { Owner = this }.ShowDialog();
         viewModel.EditChannelRequested += (_, item) =>
+        {
             new CurveSettingsWindow(item, GraphLayout.AxisChoices(item, viewModel.BuildLayout()), viewModel.IsXPointCloud) { Owner = this }.ShowDialog();
+            viewModel.ApplyComputedRename(item);
+        };
         PlaceCursorCard();
         SetupShortcuts();
         viewModel.ShowImportAssistant = (path, initial, doubt, pattern) =>
