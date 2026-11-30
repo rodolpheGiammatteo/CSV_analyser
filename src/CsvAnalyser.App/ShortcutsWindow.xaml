@@ -42,8 +42,37 @@
                         Icon="{ui:SymbolIcon Search24}"
                         ClearButtonEnabled="True"
                         TextChanged="OnSearchChanged" />
-            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource AppSecondaryTextBrush}"
-                       Text="Cliquez dans une case puis appuyez sur la combinaison voulue (Ctrl, Alt, Maj + une touche, ou F1 à F12 seules). Suppr ou Retour arrière : effacer. « Courbe active » : la courbe sous la souris dans un graphe, sinon la dernière cliquée dans la liste ou le volet curseur." />
+            <Border Margin="0,10,0,0" Padding="12,8" CornerRadius="6" BorderThickness="1"
+                    BorderBrush="{DynamicResource AppToolTipBorder}" Background="{DynamicResource AppToolTipBackground}">
+                <Grid>
+                    <Grid.Resources>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Margin" Value="0,2" />
+                            <Setter Property="TextWrapping" Value="Wrap" />
+                            <Setter Property="Foreground" Value="{DynamicResource AppMenuForeground}" />
+                        </Style>
+                    </Grid.Resources>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" FontWeight="SemiBold" Text="Modifier" />
+                    <TextBlock Grid.Row="0" Grid.Column="2" Text="Cliquez dans une case, puis appuyez sur la touche ou la combinaison voulue." />
+                    <TextBlock Grid.Row="1" FontWeight="SemiBold" Text="Touches" />
+                    <TextBlock Grid.Row="1" Grid.Column="2" Text="Une touche seule (lettre, chiffre, F1 à F12, flèche…) ou avec Ctrl, Alt, Maj. Une touche seule ou avec Maj ne déclenche rien pendant la saisie dans une zone de texte." />
+                    <TextBlock Grid.Row="2" FontWeight="SemiBold" Text="Effacer" />
+                    <TextBlock Grid.Row="2" Grid.Column="2" Text="Suppr ou Retour arrière, ou le bouton ✕. Échap arrête la saisie." />
+                    <TextBlock Grid.Row="3" FontWeight="SemiBold" Text="Courbe active" />
+                    <TextBlock Grid.Row="3" Grid.Column="2" Text="La courbe sous la souris dans un graphe, sinon la dernière cliquée dans la liste ou le volet curseur." />
+                </Grid>
+            </Border>
             <TextBlock x:Name="Message" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#D13438" Visibility="Collapsed" />
         </StackPanel>
 

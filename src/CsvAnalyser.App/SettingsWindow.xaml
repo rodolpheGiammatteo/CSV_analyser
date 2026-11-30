@@ -9,9 +9,10 @@
                  mc:Ignorable="d"
                  d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
                  Title="Paramètres"
-                 Width="500"
-                 SizeToContent="Height"
-                 ResizeMode="NoResize"
+                 Width="780"
+                 Height="600"
+                 MinWidth="620"
+                 MinHeight="420"
                  ShowInTaskbar="False"
                  WindowStartupLocation="CenterOwner"
                  ExtendsContentIntoTitleBar="True"
@@ -19,6 +20,32 @@
                  WindowBackdropType="None"
                  Background="{DynamicResource ApplicationBackgroundBrush}"
                  WindowCornerPreference="Round">
+    <ui:FluentWindow.Resources>
+        <!-- One group of settings: a card with a title -->
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Margin" Value="0,0,0,12" />
+            <Setter Property="Padding" Value="16,12,16,14" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppDisabledTextBrush}" />
+        </Style>
+        <Style x:Key="CardTitle" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,2,0,0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}" />
+        </Style>
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+    </ui:FluentWindow.Resources>
+
     <Grid Background="{DynamicResource ApplicationBackgroundBrush}">
         <!-- The settings row takes what is left (and scrolls): a window shorter than its content keeps its buttons. -->
         <Grid.RowDefinitions>
@@ -27,178 +54,280 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ui:TitleBar Grid.Row="0" Title="Paramètres" ShowMinimize="False" ShowMaximize="False" />
+        <ui:TitleBar Grid.Row="0" Title="Paramètres" ShowMinimize="False" />
 
-        <ScrollViewer Grid.Row="1" MaxHeight="660" VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="24,4,24,0">
-            <TextBlock FontSize="18" FontWeight="SemiBold" Text="Affichage" />
-            <TextBlock Margin="0,2,0,16" Foreground="{DynamicResource AppSecondaryTextBrush}"
-                       Text="Les changements s'appliquent tout de suite et sont mémorisés." />
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="200" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-            <TextBlock FontWeight="SemiBold" Text="Langue" />
-            <ComboBox Margin="0,6,0,4"
-                      ItemsSource="{Binding AvailableLanguages}"
-                      SelectedValuePath="Code"
-                      DisplayMemberPath="Name"
-                      SelectedValue="{Binding LanguageCode}" />
-            <DockPanel Margin="0,0,0,16" Visibility="{Binding LanguageRestartNeeded, Converter={StaticResource BoolToVisibility}}">
-                <ui:Button DockPanel.Dock="Right" Content="Redémarrer maintenant" Icon="{ui:SymbolIcon ArrowClockwise24}" Click="OnRestart" />
-                <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource AppSecondaryTextBrush}" TextWrapping="Wrap"
-                           Text="La langue s'applique au prochain démarrage." />
-            </DockPanel>
-
-            <TextBlock FontWeight="SemiBold" Text="Thème du graphe" />
-            <ComboBox Margin="0,6,0,20"
-                      HorizontalAlignment="Stretch"
-                      ItemsSource="{Binding Themes}"
-                      SelectedItem="{Binding SelectedTheme}" />
-
-            <!-- Grille de fond -->
-            <DockPanel>
-                <ui:Button DockPanel.Dock="Right" Padding="8,3" MinHeight="0" Content="Par défaut"
-                           Icon="{ui:SymbolIcon ArrowReset24}" Command="{Binding ResetGridCommand}" />
-                <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="Grille de fond" />
-            </DockPanel>
-            <UniformGrid Margin="0,6,0,0" Columns="2">
-                <CheckBox Margin="0,0,0,4" Content="Lignes verticales" IsChecked="{Binding GridVertical}" />
-                <CheckBox Margin="0,0,0,4" Content="Lignes horizontales" IsChecked="{Binding GridHorizontal}" />
-                <CheckBox Margin="0,0,0,4" Content="Lignes secondaires" ToolTip="Lignes fines entre les graduations" IsChecked="{Binding GridMinor}" />
-                <CheckBox Margin="0,0,0,4" Content="Bandes alternées" ToolTip="Une bande sur deux légèrement colorée, entre les lignes horizontales" IsChecked="{Binding GridBands}" />
-            </UniformGrid>
-            <Grid Margin="0,6,0,20">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="16" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="16" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0">
-                    <TextBlock Text="Style" />
-                    <ComboBox Margin="0,4,0,0"
-                              ItemsSource="{x:Static vm:MainViewModel.GridPatternChoices}"
-                              SelectedValuePath="Value"
-                              DisplayMemberPath="Label"
-                              SelectedValue="{Binding GridPattern}" />
-                </StackPanel>
-                <StackPanel Grid.Column="2">
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" FontFamily="Consolas" Text="{Binding GridIntensity, StringFormat={}{0:P0}}" />
-                        <TextBlock Text="Intensité" />
-                    </DockPanel>
-                    <Slider Margin="0,8,0,0" Minimum="0.03" Maximum="0.8" TickFrequency="0.01" IsSnapToTickEnabled="True" Value="{Binding GridIntensity}"
-                            ToolTip="De très pâle à aussi foncé que les axes" />
-                </StackPanel>
-                <StackPanel Grid.Column="4">
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" FontFamily="Consolas" Text="{Binding GridWidth, StringFormat={}{0:0.0}}" />
-                        <TextBlock Text="Épaisseur" />
-                    </DockPanel>
-                    <Slider Margin="0,8,0,0" Minimum="0.5" Maximum="4" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding GridWidth}" />
-                </StackPanel>
-            </Grid>
-
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Right" FontFamily="Consolas" VerticalAlignment="Bottom"
-                           Text="{Binding UiScale, StringFormat={}{0:P0}}" />
-                <TextBlock FontWeight="SemiBold" Text="Taille de l'interface" />
-            </DockPanel>
-            <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource AppSecondaryTextBrush}"
-                       Text="Barre d'outils, liste des courbes et barre d'état." />
-            <Slider Margin="0,6,0,20"
-                    Minimum="{x:Static vm:MainViewModel.MinUiScale}"
-                    Maximum="{x:Static vm:MainViewModel.MaxUiScale}"
-                    TickFrequency="0.05"
-                    IsSnapToTickEnabled="True"
-                    Value="{Binding UiScale}" />
-
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Right" FontFamily="Consolas" VerticalAlignment="Bottom"
-                           Text="{Binding PlotFontScale, StringFormat={}{0:P0}}" />
-                <TextBlock FontWeight="SemiBold" Text="Taille des textes du graphe" />
-            </DockPanel>
-            <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource AppSecondaryTextBrush}"
-                       Text="Graduations, titres des axes et légende." />
-            <Slider Margin="0,6,0,8"
-                    Minimum="{x:Static vm:MainViewModel.MinPlotFontScale}"
-                    Maximum="{x:Static vm:MainViewModel.MaxPlotFontScale}"
-                    TickFrequency="0.1"
-                    IsSnapToTickEnabled="True"
-                    Value="{Binding PlotFontScale}" />
-
-            <TextBlock Margin="0,12,0,0" FontWeight="SemiBold" Text="Placement du panneau curseur" />
-            <ComboBox Margin="0,6,0,8"
-                      ItemsSource="{x:Static vm:MainViewModel.CursorPanelChoices}"
-                      SelectedValuePath="Value"
-                      DisplayMemberPath="Label"
-                      SelectedValue="{Binding CursorPanelPlacement}" />
-            <TextBlock Margin="0,12,0,0" FontWeight="SemiBold" Text="Axe X des graphes empilés" />
-            <ComboBox Margin="0,6,0,8"
-                      ItemsSource="{x:Static vm:MainViewModel.XAxisPlacementChoices}"
-                      SelectedValuePath="Value"
-                      DisplayMemberPath="Label"
-                      SelectedValue="{Binding XAxisPlacement}" />
-            <CheckBox Margin="0,4,0,8"
-                      Content="Afficher les valeurs du curseur dans les graphiques"
-                      ToolTip="Chaque valeur est écrite à côté de son point d'intersection avec le curseur"
-                      IsChecked="{Binding ShowCursorLabels}" />
-
-            <TextBlock Margin="0,12,0,0" FontWeight="SemiBold" Text="Raccourcis clavier" />
-            <ui:Button Margin="0,6,0,8"
-                       Content="Raccourcis clavier…"
-                       Icon="{ui:SymbolIcon Keyboard24}"
-                       ToolTip="Choisir une combinaison de touches pour chaque action"
-                       Click="OnShortcuts" />
-
-            <TextBlock Margin="0,12,0,0" FontWeight="SemiBold" Text="Choix des actions souris" />
-            <ComboBox Margin="0,6,0,8"
-                      ItemsSource="{x:Static vm:MainViewModel.MouseChoices}"
-                      SelectedValuePath="Value"
-                      DisplayMemberPath="Label"
-                      SelectedValue="{Binding LeftDragZooms}" />
-
-            <TextBlock Margin="0,12,0,0" FontWeight="SemiBold" Text="Résolution des images copiées ou enregistrées" />
-            <ComboBox Margin="0,6,0,8"
-                      ItemsSource="{x:Static vm:MainViewModel.ImageScaleChoices}"
-                      SelectedValuePath="Value"
-                      DisplayMemberPath="Label"
-                      SelectedValue="{Binding ImageScale}" />
-
-            <TextBlock Margin="0,12,0,0" FontWeight="SemiBold" Text="Fichiers" />
-            <CheckBox Margin="0,6,0,8"
-                      Content="Retrouver la mise en page en rouvrant un fichier"
-                      ToolTip="Graphes, courbes, réglages et zoom de chaque fichier sont mémorisés quand on le quitte"
-                      IsChecked="{Binding RestoreLayout}" />
-
-            <TextBlock Margin="0,12,0,0" FontWeight="SemiBold" Text="Version et mises à jour" />
-            <DockPanel Margin="0,6,0,0">
-                <ui:Button DockPanel.Dock="Right"
-                           Content="Rechercher une mise à jour"
-                           Icon="{ui:SymbolIcon ArrowSync24}"
-                           ToolTip="Consulte les versions publiées sur GitHub (pas encore prise en charge)"
-                           Command="{Binding CheckForUpdatesCommand}" />
-                <TextBlock VerticalAlignment="Center" FontFamily="Consolas" Text="{Binding AppVersionText}" />
-            </DockPanel>
-            <CheckBox Margin="0,8,0,8"
-                      Content="Rechercher les mises à jour au démarrage"
-                      ToolTip="Une nouvelle version est signalée dans la barre d'état (pas encore prise en charge)"
-                      IsChecked="{Binding CheckUpdatesAtStartup}" />
-
-            <!-- Auteur : tout en bas, discret (un filet fin au-dessus, texte centré) -->
-            <Border Margin="0,20,0,4" Padding="0,8,0,0" BorderThickness="0,1,0,0"
-                    BorderBrush="{DynamicResource AppDisabledTextBrush}">
-                <TextBlock HorizontalAlignment="Center" FontSize="11" TextWrapping="Wrap" TextAlignment="Center"
+            <!-- Sections -->
+            <DockPanel Grid.Column="0" Margin="12,4,0,0">
+                <TextBlock DockPanel.Dock="Bottom" Margin="8" FontSize="11" TextWrapping="Wrap"
                            Foreground="{DynamicResource AppSecondaryTextBrush}"
-                           Text="CSV Analyser, développé par Rodolphe Giammatteo." />
-            </Border>
-        </StackPanel>
-        </ScrollViewer>
+                           Text="Les changements s'appliquent tout de suite et sont mémorisés." />
+                <ListBox x:Name="SectionList" SelectionChanged="OnSectionChanged" BorderThickness="0" Background="Transparent">
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Settings24" Margin="0,0,10,0" />
+                            <TextBlock Text="Général" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Color24" Margin="0,0,10,0" />
+                            <TextBlock Text="Apparence" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="DataLine24" Margin="0,0,10,0" />
+                            <TextBlock Text="Graphes" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Keyboard24" Margin="0,0,10,0" />
+                            <TextBlock Text="Souris et clavier" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Info24" Margin="0,0,10,0" />
+                            <TextBlock Text="À propos" />
+                        </StackPanel>
+                    </ListBoxItem>
+                </ListBox>
+            </DockPanel>
 
-        <DockPanel Grid.Row="2" Margin="24,16,24,20" LastChildFill="False">
-            <ui:Button DockPanel.Dock="Left"
-                       Content="Tailles par défaut"
-                       Icon="{ui:SymbolIcon ArrowReset24}"
-                       Command="{Binding ResetDisplaySizesCommand}" />
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                <Grid Margin="20,4,24,8">
+
+                    <!-- Général -->
+                    <StackPanel x:Name="GeneralSection">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Général" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Langue" />
+                                <ComboBox Margin="0,8,0,0"
+                                          ItemsSource="{Binding AvailableLanguages}"
+                                          SelectedValuePath="Code"
+                                          DisplayMemberPath="Name"
+                                          SelectedValue="{Binding LanguageCode}" />
+                                <DockPanel Margin="0,8,0,0" Visibility="{Binding LanguageRestartNeeded, Converter={StaticResource BoolToVisibility}}">
+                                    <ui:Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Redémarrer maintenant" Icon="{ui:SymbolIcon ArrowClockwise24}" Click="OnRestart" />
+                                    <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="La langue s'applique au prochain démarrage." />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Fichiers" />
+                                <CheckBox Margin="0,8,0,0"
+                                          Content="Retrouver la mise en page en rouvrant un fichier"
+                                          ToolTip="Graphes, courbes, réglages et zoom de chaque fichier sont mémorisés quand on le quitte"
+                                          IsChecked="{Binding RestoreLayout}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Images copiées ou enregistrées" />
+                                <TextBlock Style="{StaticResource Hint}" Text="Résolution des images des graphes (copier, enregistrer en PNG ou JPEG)." />
+                                <ComboBox Margin="0,8,0,0"
+                                          ItemsSource="{x:Static vm:MainViewModel.ImageScaleChoices}"
+                                          SelectedValuePath="Value"
+                                          DisplayMemberPath="Label"
+                                          SelectedValue="{Binding ImageScale}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Apparence -->
+                    <StackPanel x:Name="AppearanceSection" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Apparence" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Thème" />
+                                <TextBlock Style="{StaticResource Hint}" Text="Couleurs des graphes ; l'interface passe en clair ou en sombre avec lui." />
+                                <ComboBox Margin="0,8,0,0"
+                                          HorizontalAlignment="Stretch"
+                                          ItemsSource="{Binding Themes}"
+                                          SelectedItem="{Binding SelectedTheme}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <ui:Button DockPanel.Dock="Right" Padding="8,3" MinHeight="0"
+                                               Content="Tailles par défaut"
+                                               Icon="{ui:SymbolIcon ArrowReset24}"
+                                               Command="{Binding ResetDisplaySizesCommand}" />
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="Tailles" />
+                                </DockPanel>
+
+                                <DockPanel Margin="0,12,0,0">
+                                    <TextBlock DockPanel.Dock="Right" FontFamily="Consolas" VerticalAlignment="Bottom"
+                                               Text="{Binding UiScale, StringFormat={}{0:P0}}" />
+                                    <TextBlock Text="Taille de l'interface" />
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Hint}" Text="Barre d'outils, liste des courbes, barre d'état et fenêtres." />
+                                <Slider Margin="0,6,0,0"
+                                        Minimum="{x:Static vm:MainViewModel.MinUiScale}"
+                                        Maximum="{x:Static vm:MainViewModel.MaxUiScale}"
+                                        TickFrequency="0.05"
+                                        IsSnapToTickEnabled="True"
+                                        Value="{Binding UiScale}" />
+
+                                <DockPanel Margin="0,14,0,0">
+                                    <TextBlock DockPanel.Dock="Right" FontFamily="Consolas" VerticalAlignment="Bottom"
+                                               Text="{Binding PlotFontScale, StringFormat={}{0:P0}}" />
+                                    <TextBlock Text="Taille des textes du graphe" />
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Hint}" Text="Graduations, titres des axes et légende." />
+                                <Slider Margin="0,6,0,0"
+                                        Minimum="{x:Static vm:MainViewModel.MinPlotFontScale}"
+                                        Maximum="{x:Static vm:MainViewModel.MaxPlotFontScale}"
+                                        TickFrequency="0.1"
+                                        IsSnapToTickEnabled="True"
+                                        Value="{Binding PlotFontScale}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Graphes -->
+                    <StackPanel x:Name="GraphsSection" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Graphes" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <ui:Button DockPanel.Dock="Right" Padding="8,3" MinHeight="0" Content="Par défaut"
+                                               Icon="{ui:SymbolIcon ArrowReset24}" Command="{Binding ResetGridCommand}" />
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="Grille de fond" />
+                                </DockPanel>
+                                <UniformGrid Margin="0,10,0,0" Columns="2">
+                                    <CheckBox Margin="0,0,0,4" Content="Lignes verticales" IsChecked="{Binding GridVertical}" />
+                                    <CheckBox Margin="0,0,0,4" Content="Lignes horizontales" IsChecked="{Binding GridHorizontal}" />
+                                    <CheckBox Margin="0,0,0,4" Content="Lignes secondaires" ToolTip="Lignes fines entre les graduations" IsChecked="{Binding GridMinor}" />
+                                    <CheckBox Margin="0,0,0,4" Content="Bandes alternées" ToolTip="Une bande sur deux légèrement colorée, entre les lignes horizontales" IsChecked="{Binding GridBands}" />
+                                </UniformGrid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="16" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="16" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Style" />
+                                        <ComboBox Margin="0,4,0,0"
+                                                  ItemsSource="{x:Static vm:MainViewModel.GridPatternChoices}"
+                                                  SelectedValuePath="Value"
+                                                  DisplayMemberPath="Label"
+                                                  SelectedValue="{Binding GridPattern}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" FontFamily="Consolas" Text="{Binding GridIntensity, StringFormat={}{0:P0}}" />
+                                            <TextBlock Text="Intensité" />
+                                        </DockPanel>
+                                        <Slider Margin="0,8,0,0" Minimum="0.03" Maximum="0.8" TickFrequency="0.01" IsSnapToTickEnabled="True" Value="{Binding GridIntensity}"
+                                                ToolTip="De très pâle à aussi foncé que les axes" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" FontFamily="Consolas" Text="{Binding GridWidth, StringFormat={}{0:0.0}}" />
+                                            <TextBlock Text="Épaisseur" />
+                                        </DockPanel>
+                                        <Slider Margin="0,8,0,0" Minimum="0.5" Maximum="4" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding GridWidth}" />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Axe X des graphes empilés" />
+                                <ComboBox Margin="0,8,0,0"
+                                          ItemsSource="{x:Static vm:MainViewModel.XAxisPlacementChoices}"
+                                          SelectedValuePath="Value"
+                                          DisplayMemberPath="Label"
+                                          SelectedValue="{Binding XAxisPlacement}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Curseur" />
+                                <TextBlock Margin="0,10,0,0" Text="Placement du panneau curseur" />
+                                <ComboBox Margin="0,4,0,0"
+                                          ItemsSource="{x:Static vm:MainViewModel.CursorPanelChoices}"
+                                          SelectedValuePath="Value"
+                                          DisplayMemberPath="Label"
+                                          SelectedValue="{Binding CursorPanelPlacement}" />
+                                <CheckBox Margin="0,10,0,0"
+                                          Content="Afficher les valeurs du curseur dans les graphiques"
+                                          ToolTip="Chaque valeur est écrite à côté de son point d'intersection avec le curseur"
+                                          IsChecked="{Binding ShowCursorLabels}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Souris et clavier -->
+                    <StackPanel x:Name="InputSection" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Souris et clavier" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Actions de la souris" />
+                                <TextBlock Style="{StaticResource Hint}" Text="Ce que fait un glisser avec le bouton gauche ou celui du milieu dans un graphe." />
+                                <ComboBox Margin="0,8,0,0"
+                                          ItemsSource="{x:Static vm:MainViewModel.MouseChoices}"
+                                          SelectedValuePath="Value"
+                                          DisplayMemberPath="Label"
+                                          SelectedValue="{Binding LeftDragZooms}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Raccourcis clavier" />
+                                <TextBlock Style="{StaticResource Hint}" Text="Une touche ou une combinaison pour chaque bouton et chaque action." />
+                                <ui:Button Margin="0,8,0,0"
+                                           Content="Modifier les raccourcis…"
+                                           Icon="{ui:SymbolIcon Keyboard24}"
+                                           ToolTip="Choisir une touche ou une combinaison de touches pour chaque action"
+                                           Click="OnShortcuts" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- À propos -->
+                    <StackPanel x:Name="AboutSection" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="À propos" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Version et mises à jour" />
+                                <DockPanel Margin="0,8,0,0">
+                                    <ui:Button DockPanel.Dock="Right"
+                                               Content="Rechercher une mise à jour"
+                                               Icon="{ui:SymbolIcon ArrowSync24}"
+                                               ToolTip="Consulte les versions publiées sur GitHub"
+                                               Command="{Binding CheckForUpdatesCommand}" />
+                                    <TextBlock VerticalAlignment="Center" FontFamily="Consolas" Text="{Binding AppVersionText}" />
+                                </DockPanel>
+                                <CheckBox Margin="0,10,0,0"
+                                          Content="Rechercher les mises à jour au démarrage"
+                                          ToolTip="Une nouvelle version est signalée par un bouton vert dans la barre d'outils"
+                                          IsChecked="{Binding CheckUpdatesAtStartup}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Margin="0,8,0,0" HorizontalAlignment="Center" FontSize="11" TextWrapping="Wrap" TextAlignment="Center"
+                                   Foreground="{DynamicResource AppSecondaryTextBrush}"
+                                   Text="CSV Analyser, développé par Rodolphe Giammatteo." />
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+
+        <DockPanel Grid.Row="2" Margin="24,12,24,16" LastChildFill="False">
             <ui:Button DockPanel.Dock="Right"
                        MinWidth="100"
                        Appearance="Primary"

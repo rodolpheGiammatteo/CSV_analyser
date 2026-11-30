@@ -125,7 +125,7 @@ public partial class ShortcutsWindow : FluentWindow
             return; // waiting for the key itself
         if (ShortcutGesture.FromKeyEvent(e) is not { } gesture)
         {
-            ShowMessage(L.T("Ajoutez Ctrl ou Alt : seules les touches F1 à F12 peuvent servir seules."));
+            ShowMessage(L.T("Cette touche ne peut pas servir de raccourci."));
             return;
         }
         SetGesture(row, gesture);

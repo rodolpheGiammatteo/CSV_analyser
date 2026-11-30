@@ -22,8 +22,8 @@ public static class ShortcutGesture
     }
 
     /// <summary>
-    /// F1–F12 may be used alone; any other key needs Ctrl or Alt (a letter alone would fire while typing).
-    /// Modifiers, Échap, Entrée, Tab and the Windows keys are never shortcuts.
+    /// Any key may be a shortcut, alone or with Ctrl, Alt, Maj (a key without Ctrl or Alt is ignored while a text box
+    /// has the focus, see <see cref="IsTyping"/>). Modifiers, Échap, Entrée, Tab and the Windows keys are never shortcuts.
     /// </summary>
     public static bool IsAllowed(ModifierKeys modifiers, Key key)
     {
@@ -31,10 +31,17 @@ public static class ShortcutGesture
             or Key.LWin or Key.RWin or Key.Apps or Key.Escape or Key.Enter or Key.Tab or Key.CapsLock or Key.NumLock
             or Key.Scroll or Key.DeadCharProcessed)
             return false;
-        if (key is >= Key.F1 and <= Key.F12)
-            return true;
-        return (modifiers & (ModifierKeys.Control | ModifierKeys.Alt)) != 0;
+        return true;
     }
+
+    /// <summary>A gesture without Ctrl or Alt: typed text when a text box has the focus.</summary>
+    public static bool IsPlainKey(string gesture) => !gesture.StartsWith("Ctrl+", StringComparison.Ordinal)
+        && !gesture.Contains("Alt+", StringComparison.Ordinal);
+
+    /// <summary>The keyboard focus is in a place where keys are typed text (text box, editable list, password).</summary>
+    public static bool IsTyping() => Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase
+        or System.Windows.Controls.PasswordBox
+        or System.Windows.Controls.ComboBox { IsEditable: true };
 
     public static string Format(ModifierKeys modifiers, Key key)
     {

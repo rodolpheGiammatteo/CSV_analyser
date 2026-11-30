@@ -63,6 +63,8 @@ public partial class MainWindow
         base.OnKeyDown(e);
         if (e.Handled || ShortcutGesture.FromKeyEvent(e) is not { } gesture)
             return;
+        if (ShortcutGesture.IsPlainKey(gesture) && ShortcutGesture.IsTyping())
+            return; // a key alone (or with Maj) is text in a text box
         if (_actionByGesture.TryGetValue(gesture, out var action))
         {
             e.Handled = true;
