@@ -38,6 +38,7 @@ public partial class MainViewModel
             Appended = Dataset is { IsConcatenated: true } cat ? cat.SourceFiles.Skip(1).ToList() : null,
             XAxis = SelectedXAxis?.Channel?.SourceName ?? "",
             GraphColumns = GraphColumns > 1 ? GraphColumns : null,
+            XTimeFormat = XTimeFormat != CsvAnalyser.Core.Analysis.TimeAxisFormat.Seconds ? XTimeFormat.ToString() : null,
         };
         if (PlottedChannels.Count > 0 && PlotView?.XRange is { } x)
             config.XRange = new RangeConfig(x.Min, x.Max);
@@ -238,6 +239,9 @@ public partial class MainViewModel
             if (xOption is not null)
                 SelectedXAxis = xOption;
             GraphColumns = Math.Clamp(config.GraphColumns ?? 1, 1, 4);
+            XTimeFormat = Enum.TryParse<CsvAnalyser.Core.Analysis.TimeAxisFormat>(config.XTimeFormat, out var tf)
+                && (tf is not (CsvAnalyser.Core.Analysis.TimeAxisFormat.ClockTime or CsvAnalyser.Core.Analysis.TimeAxisFormat.DateTime) || Dataset.Time?.Origin is not null)
+                ? tf : CsvAnalyser.Core.Analysis.TimeAxisFormat.Seconds;
             // Annotations belong to the file: restored with its view (session, project, undo), kept when only a
             // layout is applied.
             if (restoreView)

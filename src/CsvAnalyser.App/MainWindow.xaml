@@ -101,6 +101,14 @@
                                            DisplayMemberPath="Label"
                                            SelectedItem="{Binding SelectedXAxis}"
                                            IsEnabled="{Binding HasData}" />
+                    <!-- Only for the time axis: its labels in s, min, h, time of day or date. -->
+                    <ComboBox Margin="6,0,0,0" MinWidth="110"
+                              ItemsSource="{Binding XTimeFormatChoices}"
+                              SelectedValuePath="Value"
+                              DisplayMemberPath="Label"
+                              SelectedValue="{Binding XTimeFormat}"
+                              ToolTip="Graduations de l'axe du temps : secondes, minutes, heures, heure de la journée ou date (les valeurs restent en secondes pour les mesures et les calculs)"
+                              Visibility="{Binding IsTimeAxis, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
                 <ui:Button Margin="12,2,0,2"
                            Content="Ajuster"

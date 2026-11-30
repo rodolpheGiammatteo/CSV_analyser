@@ -149,6 +149,36 @@ public partial class MainViewModel : ObservableObject, IChannelHost
 
     public string PlotHint => L.T("Cochez des courbes dans la liste pour les afficher, ou faites-les glisser sur le graphe");
 
+    /// <summary>The X axis is the time column: its labels can be in s, min, h, time of day or date (<see cref="XTimeFormat"/>).</summary>
+    public bool IsTimeAxis => SelectedXAxis?.Channel is { } ch && ch == Dataset?.Time?.Channel;
+
+    /// <summary>How the time axis is labelled; the values stay in seconds (measurements, formulas, export).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(XAxisLabel))]
+    private CsvAnalyser.Core.Analysis.TimeAxisFormat _xTimeFormat;
+
+    /// <summary>The formats offered: time of day and date only when the start date is known.</summary>
+    public IReadOnlyList<StyleChoice<CsvAnalyser.Core.Analysis.TimeAxisFormat>> XTimeFormatChoices =>
+    [
+        new(CsvAnalyser.Core.Analysis.TimeAxisFormat.Seconds, "Secondes"),
+        new(CsvAnalyser.Core.Analysis.TimeAxisFormat.Minutes, "Minutes"),
+        new(CsvAnalyser.Core.Analysis.TimeAxisFormat.Hours, "Heures"),
+        .. Dataset?.Time?.Origin is not null
+            ? new StyleChoice<CsvAnalyser.Core.Analysis.TimeAxisFormat>[]
+            {
+                new(CsvAnalyser.Core.Analysis.TimeAxisFormat.ClockTime, "Heure de la journée"),
+                new(CsvAnalyser.Core.Analysis.TimeAxisFormat.DateTime, "Date et heure"),
+            }
+            : [],
+    ];
+
+    partial void OnXTimeFormatChanged(CsvAnalyser.Core.Analysis.TimeAxisFormat value)
+    {
+        if (Dataset is not null)
+            CursorXText = "";
+        RaisePlotChanged(PlotChange.GraphAppearance); // the X axis labels, one undo step
+    }
+
     public string XAxisLabel
     {
         get
@@ -157,7 +187,14 @@ public partial class MainViewModel : ObservableObject, IChannelHost
             if (option?.Channel is null)
                 return L.T("N° de ligne");
             if (option.Channel == Dataset?.Time?.Channel)
-                return string.IsNullOrEmpty(option.Channel.Unit) ? L.T("Temps") : L.F("Temps ({0})", option.Channel.Unit);
+                return XTimeFormat switch
+                {
+                    CsvAnalyser.Core.Analysis.TimeAxisFormat.Minutes => L.T("Temps (min)"),
+                    CsvAnalyser.Core.Analysis.TimeAxisFormat.Hours => L.T("Temps (h)"),
+                    CsvAnalyser.Core.Analysis.TimeAxisFormat.ClockTime => L.T("Heure"),
+                    CsvAnalyser.Core.Analysis.TimeAxisFormat.DateTime => L.T("Date et heure"),
+                    _ => string.IsNullOrEmpty(option.Channel.Unit) ? L.T("Temps") : L.F("Temps ({0})", option.Channel.Unit),
+                };
             return string.IsNullOrEmpty(option.Channel.Unit) ? option.Channel.DisplayName : $"{option.Channel.DisplayName} ({option.Channel.Unit})";
         }
     }
@@ -168,6 +205,13 @@ public partial class MainViewModel : ObservableObject, IChannelHost
         var time = Dataset?.Time;
         if (SelectedXAxis?.Channel is { } ch && time is not null && ch == time.Channel)
         {
+            if (XTimeFormat != CsvAnalyser.Core.Analysis.TimeAxisFormat.Seconds)
+            {
+                string shown = CsvAnalyser.Core.Analysis.TimeTicks.Format(x, XTimeFormat, time.Origin);
+                return XTimeFormat is CsvAnalyser.Core.Analysis.TimeAxisFormat.Minutes or CsvAnalyser.Core.Analysis.TimeAxisFormat.Hours
+                    ? $"t = {shown}" + (time.Origin is { } o ? $"   ({o.AddSeconds(x):dd/MM/yyyy HH:mm:ss.fff})" : "")
+                    : shown;
+            }
             text = $"t = {text} {ch.Unit}".TrimEnd();
             if (time.Origin is { } origin)
                 text += $"   ({origin.AddSeconds(x):dd/MM/yyyy HH:mm:ss.fff})";
@@ -282,6 +326,11 @@ public partial class MainViewModel : ObservableObject, IChannelHost
             Graphs.Clear();
             Graphs.Add(NewGraph());
 
+            // A new file starts with its time in seconds (its session or project may choose another format).
+#pragma warning disable MVVMTK0034
+            _xTimeFormat = CsvAnalyser.Core.Analysis.TimeAxisFormat.Seconds;
+#pragma warning restore MVVMTK0034
+            OnPropertyChanged(nameof(XTimeFormat));
             var primary = ResetSources(dataset);
             foreach (var channel in dataset.Channels)
                 Channels.Add(new ChannelItemViewModel(channel, this) { Source = primary });
@@ -610,6 +659,8 @@ public partial class MainViewModel : ObservableObject, IChannelHost
         ForgetMeasureCursors();
         RefreshAnnotationPositions();
         OnPropertyChanged(nameof(XAxisLabel));
+        OnPropertyChanged(nameof(IsTimeAxis));
+        OnPropertyChanged(nameof(XTimeFormatChoices));
         RaisePlotChanged(PlotChange.XAxis);
     }
 

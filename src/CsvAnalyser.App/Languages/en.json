@@ -612,6 +612,14 @@
     "Le premier fichier (par ordre de nom) sert de référence ; les autres sont tracés sur leur propre axe X, recalable": "The first file (by name) is the reference; the others are drawn on their own X axis, which can be shifted",
     "Ouvrir un CSV ou un projet, fichiers récents, plusieurs fichiers bout à bout ou pour les comparer, enregistrer le projet, exporter": "Open a CSV or a project, recent files, several files end to end or to compare, save the project, export",
     "Menu Fichier": "File menu",
-    "La colonne de ce fichier qui sert d'axe X. Automatique : son temps pour l'axe du temps, sinon sa colonne de même nom que l'axe X choisi": "The column of this file used as X axis. Automatic: its time for the time axis, else its column with the same name as the chosen X axis"
+    "La colonne de ce fichier qui sert d'axe X. Automatique : son temps pour l'axe du temps, sinon sa colonne de même nom que l'axe X choisi": "The column of this file used as X axis. Automatic: its time for the time axis, else its column with the same name as the chosen X axis",
+    "Secondes": "Seconds",
+    "Minutes": "Minutes",
+    "Heures": "Hours",
+    "Heure de la journée": "Time of day",
+    "Temps (min)": "Time (min)",
+    "Temps (h)": "Time (h)",
+    "Heure": "Time of day",
+    "Graduations de l'axe du temps : secondes, minutes, heures, heure de la journée ou date (les valeurs restent en secondes pour les mesures et les calculs)": "Time axis labels: seconds, minutes, hours, time of day or date (the values stay in seconds for measurements and calculations)"
   }
 }

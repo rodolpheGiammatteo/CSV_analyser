@@ -294,7 +294,10 @@ public sealed partial class PlotController : IPlotView
                 break;
             case PlotChange.GraphAppearance:
                 foreach (var g in _graphs)
+                {
+                    ApplyXAxis(g);
                     ApplyGraphAppearance(g);
+                }
                 _view.Refresh();
                 break;
             case PlotChange.UndoView:
@@ -541,6 +544,10 @@ public sealed partial class PlotController : IPlotView
         bool title = g.IsBottom || placement == XAxisPlacement.AllGraphsWithTitle;
         g.Plot.Axes.Bottom.Label.Text = title ? _vm.XAxisLabel : "";
         g.Plot.Axes.Bottom.TickLabelStyle.IsVisible = ticks;
+        // The time axis in min, h, time of day or date: labels only, the values stay in seconds.
+        g.Plot.Axes.Bottom.TickGenerator = _vm.IsTimeAxis && _vm.XTimeFormat != TimeAxisFormat.Seconds
+            ? new TimeTickGenerator(_vm.XTimeFormat, _vm.Dataset?.Time?.Origin, _scale)
+            : new ScottPlot.TickGenerators.NumericAutomatic();
     }
 
     /// <summary>Title and legend placement of a graph.</summary>
@@ -817,12 +824,9 @@ public sealed partial class PlotController : IPlotView
             SetX(0, 1);
             return;
         }
-        // The span of the opened file when one of its curves is plotted (a compared file may cover a whole month
-        // around a 2-hour recording), else the span of every plotted file.
+        // Every plotted file (a compared one too), so "Ajuster" shows all the curves drawn.
         double xMin = double.PositiveInfinity, xMax = double.NegativeInfinity;
-        var spans = _series.Any(s => !s.IsCompared)
-            ? [(_xs, _xSorted)]
-            : _series.Select(s => (s.Xs, s.XSorted)).DistinctBy(x => x.Item1, ReferenceEqualityComparer.Instance).ToList();
+        var spans = _series.Select(s => (s.Xs, s.XSorted)).DistinctBy(x => x.Item1, ReferenceEqualityComparer.Instance).ToList();
         foreach (var (xs, sorted) in spans)
         {
             var (min, max) = sorted ? FirstLastFinite(xs) : MinMax(xs, 0, xs.Length);
