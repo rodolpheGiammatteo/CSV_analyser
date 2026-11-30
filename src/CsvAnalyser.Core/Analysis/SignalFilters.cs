@@ -119,7 +119,7 @@ public static class SignalFilters
         return result;
     }
 
-    /// <summary>Cumulative integral (trapezoids) from the first sample; gaps (NaN) add nothing.</summary>
+    /// <summary>Cumulative integral (trapezoids) from the first sample; gaps (NaN in y or t) add nothing; t may go back.</summary>
     public static double[] Integral(double[] t, double[] y)
     {
         int n = Math.Min(t.Length, y.Length);
@@ -127,7 +127,7 @@ public static class SignalFilters
         double sum = 0;
         for (int i = 0; i < n; i++)
         {
-            if (i > 0 && double.IsFinite(y[i]) && double.IsFinite(y[i - 1]))
+            if (i > 0 && double.IsFinite(y[i]) && double.IsFinite(y[i - 1]) && double.IsFinite(t[i] - t[i - 1]))
                 sum += (y[i] + y[i - 1]) / 2 * (t[i] - t[i - 1]);
             result[i] = double.IsFinite(y[i]) ? sum : double.NaN;
         }

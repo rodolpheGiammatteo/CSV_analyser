@@ -179,6 +179,27 @@ public sealed class ComputedCurveConfig
     /// <summary>Filters: run forward then backward (no delay).</summary>
     public bool ZeroPhase { get; set; } = true;
 
+    /// <summary>
+    /// What the filters, derivative and integral are computed against: null = the time (or the row number without a
+    /// time column), <see cref="VariableRows"/> = the row number, else the source name of another curve.
+    /// </summary>
+    public string? Variable { get; set; }
+
+    /// <summary>Unit of the time when <see cref="Variable"/> is the time: "ms", "s" (null), "min", "h" or "d".</summary>
+    public string? TimeUnit { get; set; }
+
+    public const string VariableRows = "#rows";
+
+    /// <summary>Seconds in one <paramref name="unit"/> of <see cref="TimeUnit"/>.</summary>
+    public static double SecondsPer(string? unit) => unit switch
+    {
+        "ms" => 0.001,
+        "min" => 60,
+        "h" => 3600,
+        "d" => 86400,
+        _ => 1,
+    };
+
     public ComputedCurveConfig Clone() => (ComputedCurveConfig)MemberwiseClone();
 }
 

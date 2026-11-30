@@ -694,6 +694,19 @@
     "Une touche ou une combinaison pour chaque bouton et chaque action.": "A key or a combination for each button and each action.",
     "Une touche seule (lettre, chiffre, F1 à F12, flèche…) ou avec Ctrl, Alt, Maj. Une touche seule ou avec Maj ne déclenche rien pendant la saisie dans une zone de texte.": "A single key (letter, digit, F1 to F12, arrow…) or with Ctrl, Alt, Shift. A single key, or with Shift alone, does nothing while typing in a text box.",
     "À propos": "About",
-    "Cette touche ne peut pas servir de raccourci.": "This key cannot be used as a shortcut."
+    "Cette touche ne peut pas servir de raccourci.": "This key cannot be used as a shortcut.",
+    "Par rapport à": "With respect to",
+    "Une autre courbe": "Another curve",
+    "millisecondes": "milliseconds",
+    "secondes": "seconds",
+    "minutes": "minutes",
+    "heures": "hours",
+    "jours": "days",
+    "j": "d",
+    "Fréquence de coupure (cycles par {0})": "Cut-off frequency (cycles per {0})",
+    "Choisissez la courbe qui sert de variable.": "Choose the curve used as the variable.",
+    "« {0} » ne fait pas que croître : la moyenne glissante et les filtres ont besoin d'une variable croissante (la dérivée et l'intégrale s'en passent).": "\"{0}\" does not only increase: the moving average and the filters need an increasing variable (the derivative and the integral do not).",
+    "La variable de la dérivée, de l'intégrale, de la largeur de la moyenne et de la fréquence des filtres": "The variable of the derivative, the integral, the width of the moving average and the frequency of the filters",
+    "Unité du temps : une dérivée par minute, une intégrale en heures (kW donne des kWh)…": "Unit of time: a derivative per minute, an integral in hours (kW gives kWh)…"
   }
 }

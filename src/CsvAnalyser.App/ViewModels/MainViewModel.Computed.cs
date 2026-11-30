@@ -227,6 +227,30 @@ public partial class MainViewModel
 
     private double[] RowNumbers(Dataset ds) => XAxisOptions.First(o => o.Channel is null).GetValues(ds);
 
+    /// <summary>
+    /// The variable of a filter, derivative or integral (<see cref="ComputedCurveConfig.Variable"/>): the time in the
+    /// unit chosen, the row number, or another curve. The moving average and the filters need it ascending.
+    /// </summary>
+    private double[] VariableValues(ComputedCurveConfig def, bool needsAscending)
+    {
+        var ds = Dataset!;
+        if (def.Variable == ComputedCurveConfig.VariableRows)
+            return RowNumbers(ds);
+        if (def.Variable is { Length: > 0 } name)
+        {
+            var curve = FindCurve(name) ?? throw new InvalidOperationException(L.F("Courbe inconnue : « {0} ».", name));
+            var values = curve.Channel.Values;
+            if (!needsAscending || curve.Channel.IsSortedAscending)
+                return values;
+            if (AscendingRuns.IsMostlyAscending(values))
+                return AscendingRuns.Stitch(values);
+            throw new InvalidOperationException(L.F("« {0} » ne fait pas que croître : la moyenne glissante et les filtres ont besoin d'une variable croissante (la dérivée et l'intégrale s'en passent).", curve.Name));
+        }
+        var time = TimeBase();
+        double seconds = ComputedCurveConfig.SecondsPer(def.TimeUnit);
+        return !HasTimeBase || seconds == 1 ? time : time.Select(v => v / seconds).ToArray();
+    }
+
     /// <summary>True when the filters work in seconds (else in rows).</summary>
     public bool HasTimeBase => Dataset?.Time?.Channel is { } time
         && (time.IsSortedAscending || AscendingRuns.IsMostlyAscending(time.Values));
@@ -242,7 +266,7 @@ public partial class MainViewModel
     {
         var inputs = def.Kind == ComputedCurveConfig.Formula
             ? TryVariables(def.Expression)
-            : [def.Source ?? ""];
+            : [def.Source ?? "", def.Variable is { Length: > 0 } v && v != ComputedCurveConfig.VariableRows ? v : ""];
         return inputs.Any(n => FindCurve(n) == item);
     }
 
@@ -272,7 +296,8 @@ public partial class MainViewModel
 
         var source = FindCurve(def.Source ?? "")?.Channel.Values
             ?? throw new InvalidOperationException(L.F("Courbe inconnue : « {0} ».", def.Source));
-        var time = TimeBase();
+        bool needsAscending = def.Kind is not (ComputedCurveConfig.Derivative or ComputedCurveConfig.Integral);
+        var time = VariableValues(def, needsAscending);
         double p = def.Parameter ?? double.NaN;
         return def.Kind switch
         {
@@ -371,8 +396,13 @@ public partial class MainViewModel
             if (updated.Kind == ComputedCurveConfig.Formula)
                 foreach (var old in names)
                     updated.Expression = updated.Expression?.Replace("[" + old + "]", "[" + newName + "]", StringComparison.Ordinal);
-            else if (updated.Source is { } source && names.Contains(source))
-                updated.Source = newName;
+            else
+            {
+                if (updated.Source is { } source && names.Contains(source))
+                    updated.Source = newName;
+                if (updated.Variable is { } variable && names.Contains(variable))
+                    updated.Variable = newName;
+            }
             var replacement = CreateComputedItem(updated, item.Channel.Values);
             replacement.Channel.DisplayName = item.Name;
             replacement.Channel.Unit = item.Unit;

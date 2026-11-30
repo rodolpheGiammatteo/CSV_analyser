@@ -36,6 +36,20 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
     [ObservableProperty]
     private bool _zeroPhase = true;
 
+    /// <summary>What the filters are computed against: "time", "rows" or "column" (<see cref="VariableCurve"/>).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsVariableTime), nameof(IsVariableColumn), nameof(ParameterLabel), nameof(KindHelp))]
+    private string _variableKind = "time";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ParameterLabel), nameof(KindHelp))]
+    private ChannelItemViewModel? _variableCurve;
+
+    /// <summary>Unit of the time variable: "ms", "s", "min", "h" or "d".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ParameterLabel), nameof(KindHelp))]
+    private string _timeUnit = "s";
+
     [ObservableProperty]
     private string? _error;
 
@@ -54,10 +68,20 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
             _source = def.Source is { } s ? main.FindCurve(s) : null;
             _parameterText = def.Parameter is { } p ? p.ToString("G6", CultureInfo.CurrentCulture) : "";
             _zeroPhase = def.ZeroPhase;
+            _timeUnit = def.TimeUnit ?? "s";
+            if (def.Variable == ComputedCurveConfig.VariableRows || def.Variable is null && !main.HasTimeBase)
+                _variableKind = "rows";
+            else if (def.Variable is { Length: > 0 } variable)
+            {
+                _variableKind = "column";
+                _variableCurve = main.FindCurve(variable);
+            }
             _nameTouched = _unitTouched = true;
         }
         else
         {
+            if (!main.HasTimeBase)
+                _variableKind = "rows";
             _source = request.Source ?? main.PlottedChannels.FirstOrDefault() ?? Curves.FirstOrDefault();
             if (request.Source is not null)
                 _kind = ComputedCurveConfig.MovingAverage;
@@ -92,7 +116,39 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
 
     public bool HasZeroPhase => Kind is ComputedCurveConfig.LowPass or ComputedCurveConfig.HighPass;
 
-    private string TimeUnit => _main.HasTimeBase ? "s" : L.T("lignes");
+    /// <summary>"Par rapport à": the time (only with a time column), the row number, or another curve.</summary>
+    public IReadOnlyList<StyleChoice<string>> VariableChoices => _main.HasTimeBase
+        ? [new("time", "Temps"), new("rows", "N° de ligne"), new("column", "Une autre courbe")]
+        : [new("rows", "N° de ligne"), new("column", "Une autre courbe")];
+
+    public static IReadOnlyList<StyleChoice<string>> TimeUnitChoices { get; } =
+    [
+        new("ms", "millisecondes"),
+        new("s", "secondes"),
+        new("min", "minutes"),
+        new("h", "heures"),
+        new("d", "jours"),
+    ];
+
+    public bool IsVariableTime => VariableKind == "time";
+
+    public bool IsVariableColumn => VariableKind == "column";
+
+    /// <summary>Unit symbol of the variable for the units of the result ("" for rows or a curve without unit).</summary>
+    private string VariableSymbol => VariableKind switch
+    {
+        "time" => TimeUnit == "d" ? L.T("j") : TimeUnit,
+        "column" => VariableCurve?.Unit ?? "",
+        _ => "",
+    };
+
+    /// <summary>The variable in a sentence: "s", "min", "lignes", the unit or the name of the curve.</summary>
+    private string VariableText => VariableKind switch
+    {
+        "time" => VariableSymbol,
+        "column" => VariableSymbol.Length > 0 ? VariableSymbol : VariableCurve?.Name ?? "?",
+        _ => L.T("lignes"),
+    };
 
     /// <summary>What <c>t</c> is in a formula, with its unit: the time column, or the row number without one.</summary>
     public string TimeHelp => _main.HasTimeBase && _main.Dataset?.Time?.Channel is { } time
@@ -100,16 +156,21 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
         : L.T(" = n° de ligne (pas de colonne de temps)");
 
     public string ParameterLabel => Kind == ComputedCurveConfig.MovingAverage
-        ? L.F("Largeur de la fenêtre ({0})", TimeUnit)
-        : _main.HasTimeBase ? L.T("Fréquence de coupure (Hz)") : L.T("Fréquence de coupure (cycles par ligne)");
+        ? L.F("Largeur de la fenêtre ({0})", VariableText)
+        : VariableKind switch
+        {
+            "time" when TimeUnit == "s" => L.T("Fréquence de coupure (Hz)"),
+            "rows" => L.T("Fréquence de coupure (cycles par ligne)"),
+            _ => L.F("Fréquence de coupure (cycles par {0})", VariableText),
+        };
 
     public string KindHelp => Kind switch
     {
         ComputedCurveConfig.MovingAverage => L.T("Moyenne des points dans une fenêtre centrée sur chaque point : lisse le bruit sans décaler la courbe."),
         ComputedCurveConfig.LowPass => L.T("Garde les variations lentes, enlève celles plus rapides que la fréquence de coupure (filtre RC du 1er ordre)."),
         ComputedCurveConfig.HighPass => L.T("Garde les variations rapides : la courbe moins sa version filtrée passe-bas (enlève la valeur moyenne et la dérive)."),
-        ComputedCurveConfig.Derivative => L.F("Pente de la courbe, par {0}.", TimeUnit),
-        ComputedCurveConfig.Integral => L.F("Aire sous la courbe depuis le début du fichier (méthode des trapèzes, en unité × {0}).", TimeUnit),
+        ComputedCurveConfig.Derivative => L.F("Pente de la courbe, par {0}.", VariableText),
+        ComputedCurveConfig.Integral => L.F("Aire sous la courbe depuis le début du fichier (méthode des trapèzes, en unité × {0}).", VariableText),
         _ => "",
     };
 
@@ -149,6 +210,12 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
 
     partial void OnSourceChanged(ChannelItemViewModel? value) => SuggestNameAndUnit();
 
+    partial void OnVariableKindChanged(string value) => SuggestNameAndUnit();
+
+    partial void OnVariableCurveChanged(ChannelItemViewModel? value) => SuggestNameAndUnit();
+
+    partial void OnTimeUnitChanged(string value) => SuggestNameAndUnit();
+
     partial void OnNameChanged(string value) => _nameTouched = true;
 
     partial void OnUnitChanged(string value) => _unitTouched = true;
@@ -166,13 +233,14 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
     {
         string source = Source?.Name ?? "";
         string unit = Source?.Unit ?? "";
-        string t = TimeUnit == "s" ? "s" : "";
+        string t = VariableSymbol;
+        string d = VariableKind == "column" && VariableCurve is { } x ? $"d({x.Name})" : "dt";
         (string name, string u) = Kind switch
         {
             ComputedCurveConfig.MovingAverage => (L.F("{0} moyenne", source), unit),
             ComputedCurveConfig.LowPass => (L.F("{0} passe-bas", source), unit),
             ComputedCurveConfig.HighPass => (L.F("{0} passe-haut", source), unit),
-            ComputedCurveConfig.Derivative => ($"d({source})/dt", unit.Length > 0 && t.Length > 0 ? $"{unit}/{t}" : unit),
+            ComputedCurveConfig.Derivative => ($"d({source})/{d}", unit.Length > 0 && t.Length > 0 ? $"{unit}/{t}" : unit),
             ComputedCurveConfig.Integral => ($"∫ {source}", unit.Length > 0 && t.Length > 0 ? $"{unit}·{t}" : unit),
             _ => (L.T("Calcul"), ""),
         };
@@ -212,6 +280,19 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
                 return null;
             }
             def.Source = Source.Channel.SourceName;
+            if (VariableKind == "column")
+            {
+                if (VariableCurve is null)
+                {
+                    Error = L.T("Choisissez la courbe qui sert de variable.");
+                    return null;
+                }
+                def.Variable = VariableCurve.Channel.SourceName;
+            }
+            else if (VariableKind == "rows")
+                def.Variable = ComputedCurveConfig.VariableRows;
+            else if (TimeUnit != "s")
+                def.TimeUnit = TimeUnit;
             if (HasParameter)
             {
                 if (!double.TryParse(ParameterText, NumberStyles.Float, CultureInfo.CurrentCulture, out double p)

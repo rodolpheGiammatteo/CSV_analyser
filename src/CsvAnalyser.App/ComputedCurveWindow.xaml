@@ -157,6 +157,28 @@
                                        Placeholder="Choisir une courbe…"
                                        SelectedItem="{Binding Source}" />
                 <TextBlock Style="{StaticResource Help}" Text="{Binding KindHelp}" />
+                <TextBlock Margin="0,12,0,0" Style="{StaticResource SectionTitle}" Text="Par rapport à" />
+                <WrapPanel>
+                    <ComboBox MinWidth="170" Margin="0,0,8,4"
+                              ItemsSource="{Binding VariableChoices}"
+                              SelectedValuePath="Value"
+                              DisplayMemberPath="Label"
+                              SelectedValue="{Binding VariableKind}"
+                              ToolTip="La variable de la dérivée, de l'intégrale, de la largeur de la moyenne et de la fréquence des filtres" />
+                    <ComboBox MinWidth="150" Margin="0,0,8,4"
+                              ItemsSource="{x:Static vm:ComputedCurveViewModel.TimeUnitChoices}"
+                              SelectedValuePath="Value"
+                              DisplayMemberPath="Label"
+                              SelectedValue="{Binding TimeUnit}"
+                              ToolTip="Unité du temps : une dérivée par minute, une intégrale en heures (kW donne des kWh)…"
+                              Visibility="{Binding IsVariableTime, Converter={StaticResource BoolToVisibility}}" />
+                    <controls:SearchPicker Width="260" Margin="0,0,0,4"
+                                           ItemsSource="{Binding Curves}"
+                                           DisplayMemberPath="LegendText"
+                                           Placeholder="Choisir une courbe…"
+                                           SelectedItem="{Binding VariableCurve}"
+                                           Visibility="{Binding IsVariableColumn, Converter={StaticResource BoolToVisibility}}" />
+                </WrapPanel>
                 <StackPanel Margin="0,12,0,0" Visibility="{Binding HasParameter, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding ParameterLabel}" />
                     <ui:TextBox Width="160" HorizontalAlignment="Left"
