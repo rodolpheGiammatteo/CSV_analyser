@@ -124,7 +124,9 @@ public partial class MainViewModel
         try
         {
             var dataset = await Task.Run(() => CsvImporter.Load(path, progress));
-            var source = new DataSource(dataset, Sources.Count, OnSourceOffsetChanged);
+            // Both files dated: the compared one sits at its real time on the time axis.
+            double timeShift = PrimarySource?.Dataset.Time?.Origin is { } p && dataset.Time?.Origin is { } o ? (o - p).TotalSeconds : 0;
+            var source = new DataSource(dataset, Sources.Count, OnSourceOffsetChanged) { TimeShift = timeShift };
             source.SetOffsetSilently(offset);
             Sources.Add(source);
             var added = dataset.Channels.Select(channel => new ChannelItemViewModel(channel, this) { Source = source }).ToList();

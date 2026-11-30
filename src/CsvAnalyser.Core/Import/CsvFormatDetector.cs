@@ -113,7 +113,19 @@ public static partial class CsvFormatDetector
             DisplayNames = displayNames,
             Kinds = kinds,
             DateParsers = dateParsers,
+            TimeOfDay = Enumerable.Range(0, fieldCount).Any(c => IsTimeOfDay(kinds[c], samples[c]))
+                ? Enumerable.Range(0, fieldCount).Select(c => IsTimeOfDay(kinds[c], samples[c])).ToArray()
+                : null,
         };
+    }
+
+    /// <summary>A date column whose values are only a time of day ("0:00", "14:05:30.25").</summary>
+    private static bool IsTimeOfDay(ColumnKind kind, List<string> samples)
+    {
+        if (kind != ColumnKind.Date)
+            return false;
+        var nonEmpty = samples.Where(s => s.Trim().Length > 0).ToList();
+        return nonEmpty.Count > 0 && nonEmpty.All(s => TimeOnly().IsMatch(s.Trim()));
     }
 
     public static Encoding DetectEncoding(string path)
@@ -150,8 +162,9 @@ public static partial class CsvFormatDetector
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         using var reader = new StreamReader(fs, encoding, detectEncodingFromByteOrderMarks: true);
         long chars = 0;
-        while (lines.Count < SampleLineCount && chars < SampleByteLimit && reader.ReadLine() is { } line)
+        while (lines.Count < SampleLineCount && chars < SampleByteLimit && reader.ReadLine() is { } raw)
         {
+            string line = raw.TrimStart('\uFEFF'); // some exporters start every line with a byte order mark
             lines.Add(line);
             chars += line.Length;
         }
@@ -320,6 +333,9 @@ public static partial class CsvFormatDetector
 
     [GeneratedRegex(@"^[+-]?\d+,\d+([eE][+-]?\d+)?$")]
     private static partial Regex CommaDecimal();
+
+    [GeneratedRegex(@"^\d{1,2}:\d{2}(:\d{2}([.,]\d+)?)?$")]
+    private static partial Regex TimeOnly();
 
     [GeneratedRegex(@"^[+-]?\d+\.\d+([eE][+-]?\d+)?$")]
     private static partial Regex DotDecimal();

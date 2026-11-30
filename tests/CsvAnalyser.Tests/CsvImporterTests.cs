@@ -156,6 +156,31 @@ public sealed class CsvImporterTests : IDisposable
         Assert.Equal(1.2, Get(ds, "Courant PAC Moy.").Values[3]);
     }
 
+    [Fact]
+    public void DateAndTimeOfDayInTwoColumns_BomOnEveryLine_AreCombined()
+    {
+        // A sensor export: a title line, then every line starting with a byte order mark, date and time apart.
+        var ds = Load("﻿Horodatage chaque 1 min\n﻿Date,Heure,Température_Celsius\n"
+                      + "﻿30/10/2026,23:59,17.8\n﻿31/10/2026,0:00,17.9\n﻿31/10/2026,0:01,18.1\n");
+
+        Assert.Empty(ds.IgnoredColumns);
+        Assert.Equal(TimeKind.DateTime, ds.Time!.Kind);
+        Assert.Equal("Date Heure", ds.Time.Channel.DisplayName);
+        Assert.Equal(new DateTime(2026, 10, 30, 23, 59, 0), ds.Time.Origin);
+        Assert.Equal([0, 60, 120], ds.Time.Channel.Values);
+        Assert.DoesNotContain(ds.Channels, c => c.SourceName == "Heure");
+        Assert.Equal(18.1, Get(ds, "Température_Celsius").Values[2]);
+    }
+
+    [Fact]
+    public void TimeOfDayAlone_IsSecondsSinceMidnight()
+    {
+        var ds = Load("Heure;Mesure\n8:00;1\n8:00:30;2\n8:01;3\n");
+        var time = ds.Channels.Single(c => c.SourceName == "Heure");
+        Assert.Equal("s", time.Unit);
+        Assert.Equal(8 * 3600 + 30, time.Values[1] + (time == ds.Time?.Channel ? 8 * 3600 : 0), 6);
+    }
+
     [Theory]
     [InlineData("Courant (A)", "Courant", "A")]
     [InlineData("Température (°C)", "Température", "°C")]

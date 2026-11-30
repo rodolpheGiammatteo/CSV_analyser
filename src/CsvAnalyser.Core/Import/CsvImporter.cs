@@ -73,7 +73,9 @@ public static class CsvImporter
             });
         }
 
-        var time = TimeDetector.Detect(channels, columns.Select(c => format.Kinds[c]).ToArray());
+        var kinds = columns.Select(c => format.Kinds[c]).ToList();
+        CombineDateAndTimeOfDay(format, columns, channels, kinds);
+        var time = TimeDetector.Detect(channels, kinds.ToArray());
         progress?.Report(1);
 
         return new Dataset
@@ -91,13 +93,49 @@ public static class CsvImporter
         };
     }
 
+    /// <summary>
+    /// A time-of-day column ("Heure": 0:00, 0:01…) is parsed as a time today: it becomes seconds since midnight, and
+    /// when a column of whole dates comes before it ("Date": 30/10/2026), the two are combined into that date column
+    /// (then the time axis) and the time-of-day column is dropped.
+    /// </summary>
+    private static void CombineDateAndTimeOfDay(CsvFormat format, int[] columns, List<Channel> channels, List<ColumnKind> kinds)
+    {
+        if (format.TimeOfDay is not { } timeOfDay)
+            return;
+        const double Day = 86400;
+        for (int k = channels.Count - 1; k >= 0; k--)
+        {
+            if (!timeOfDay[columns[k]])
+                continue;
+            var seconds = channels[k].Values;
+            for (int i = 0; i < seconds.Length; i++)
+                seconds[i] -= Math.Floor(seconds[i] / Day) * Day;
+            channels[k].Unit = "s";
+
+            int d = k - 1;
+            while (d >= 0 && (kinds[d] != ColumnKind.Date || timeOfDay[columns[d]]))
+                d--;
+            if (d < 0)
+                continue;
+            var dates = channels[d].Values;
+            if (!dates.All(v => double.IsNaN(v) || v == Math.Floor(v / Day) * Day))
+                continue; // not whole days: a date and time already
+            for (int i = 0; i < dates.Length; i++)
+                dates[i] += seconds[i];
+            channels[d].DisplayName = $"{channels[d].DisplayName} {channels[k].DisplayName}";
+            channels[d].InvalidateCache();
+            channels.RemoveAt(k);
+            kinds.RemoveAt(k);
+        }
+    }
+
     private static string[] ReadBatch(StreamReader reader, int batchSize)
     {
         var lines = new List<string>(batchSize);
         while (lines.Count < batchSize && reader.ReadLine() is { } line)
         {
             if (!string.IsNullOrWhiteSpace(line))
-                lines.Add(line);
+                lines.Add(line.TrimStart('\uFEFF')); // some exporters start every line with a byte order mark
         }
         return lines.ToArray();
     }

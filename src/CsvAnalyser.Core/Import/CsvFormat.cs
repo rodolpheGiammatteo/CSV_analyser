@@ -46,5 +46,11 @@ public sealed class CsvFormat
 
     public required DateParser?[] DateParsers { get; init; }
 
+    /// <summary>
+    /// Date columns holding only a time of day ("0:00", "14:05:30"): combined with the date column before them
+    /// ("Date" + "Heure" in two columns), else read as seconds since midnight. Null when there is none.
+    /// </summary>
+    public bool[]? TimeOfDay { get; init; }
+
     public int ColumnCount => Headers.Length;
 }

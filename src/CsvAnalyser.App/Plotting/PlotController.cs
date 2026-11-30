@@ -817,9 +817,13 @@ public sealed partial class PlotController : IPlotView
             SetX(0, 1);
             return;
         }
-        // The opened file, and every compared file with a plotted curve.
+        // The span of the opened file when one of its curves is plotted (a compared file may cover a whole month
+        // around a 2-hour recording), else the span of every plotted file.
         double xMin = double.PositiveInfinity, xMax = double.NegativeInfinity;
-        foreach (var (xs, sorted) in _series.Select(s => (s.Xs, s.XSorted)).Prepend((_xs, _xSorted)).DistinctBy(x => x.Item1, ReferenceEqualityComparer.Instance))
+        var spans = _series.Any(s => !s.IsCompared)
+            ? [(_xs, _xSorted)]
+            : _series.Select(s => (s.Xs, s.XSorted)).DistinctBy(x => x.Item1, ReferenceEqualityComparer.Instance).ToList();
+        foreach (var (xs, sorted) in spans)
         {
             var (min, max) = sorted ? FirstLastFinite(xs) : MinMax(xs, 0, xs.Length);
             xMin = Math.Min(xMin, min);

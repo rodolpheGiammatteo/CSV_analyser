@@ -49,6 +49,12 @@ public sealed partial class DataSource : ObservableObject
 
     partial void OnOffsetChanged(double value) => _offsetChanged(this);
 
+    /// <summary>
+    /// Seconds between the start of the opened file and the start of this one, when both carry a real date or Unix
+    /// time: with the time as X axis, a compared file then sits at its real time; <see cref="Offset"/> adds to it.
+    /// </summary>
+    public double TimeShift { get; init; }
+
     /// <summary>Restores an offset (project, session, undo) without asking for a redraw.</summary>
     public void SetOffsetSilently(double value)
     {
@@ -83,14 +89,15 @@ public sealed partial class DataSource : ObservableObject
     public double[] XValues(XAxisOption option)
     {
         double[] raw = RawX(option);
-        if (Offset == 0)
+        double shift = Offset + (option.IsTime ? TimeShift : 0);
+        if (shift == 0)
             return raw;
-        if (_shifted is { } s && ReferenceEquals(s.Raw, raw) && s.Offset == Offset)
+        if (_shifted is { } s && ReferenceEquals(s.Raw, raw) && s.Offset == shift)
             return s.Shifted;
         var shifted = new double[raw.Length];
         for (int i = 0; i < raw.Length; i++)
-            shifted[i] = raw[i] + Offset;
-        _shifted = (raw, Offset, shifted);
+            shifted[i] = raw[i] + shift;
+        _shifted = (raw, shift, shifted);
         return shifted;
     }
 
