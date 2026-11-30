@@ -164,13 +164,16 @@ public partial class MainViewModel : ObservableObject, IChannelHost
         new(CsvAnalyser.Core.Analysis.TimeAxisFormat.Minutes, "Minutes"),
         new(CsvAnalyser.Core.Analysis.TimeAxisFormat.Hours, "Heures"),
         .. Dataset?.Time?.Origin is not null
-            ? new StyleChoice<CsvAnalyser.Core.Analysis.TimeAxisFormat>[]
-            {
-                new(CsvAnalyser.Core.Analysis.TimeAxisFormat.ClockTime, "Heure de la journée"),
-                new(CsvAnalyser.Core.Analysis.TimeAxisFormat.DateTime, "Date et heure"),
-            }
+            ? new StyleChoice<CsvAnalyser.Core.Analysis.TimeAxisFormat>[] { new(CsvAnalyser.Core.Analysis.TimeAxisFormat.ClockTime, "Heure de la journée") }
+            : [],
+        .. Dataset is { } ds && HasRealDate(ds)
+            ? new StyleChoice<CsvAnalyser.Core.Analysis.TimeAxisFormat>[] { new(CsvAnalyser.Core.Analysis.TimeAxisFormat.DateTime, "Date et heure") }
             : [],
     ];
+
+    /// <summary>The start has a real date (a time of day alone is counted from the reference day, 01/01/2000).</summary>
+    private static bool HasRealDate(Dataset ds) =>
+        ds.Time?.Origin is { } o && o.Date != CsvAnalyser.Core.Import.DateParser.Reference.Date;
 
     partial void OnXTimeFormatChanged(CsvAnalyser.Core.Analysis.TimeAxisFormat value)
     {
@@ -372,7 +375,7 @@ public partial class MainViewModel : ObservableObject, IChannelHost
         string delimiter = f.Delimiter switch { '\t' => L.T("tabulation"), ';' => "« ; »", ',' => "« , »", var c => $"« {c} »" };
         string status = L.F("{0:N0} lignes × {1} courbes — séparateur {2}, décimale « {3} » — chargé en {4:0.00} s", ds.RowCount, ds.Channels.Count, delimiter, f.DecimalSeparator, ds.LoadDuration.TotalSeconds);
         if (ds.Time?.Origin is { } origin)
-            status += L.F(" — début {0:dd/MM/yyyy HH:mm:ss}", origin);
+            status += HasRealDate(ds) ? L.F(" — début {0:dd/MM/yyyy HH:mm:ss}", origin) : L.F(" — début {0:HH:mm:ss}", origin);
         if (ds.IgnoredColumns.Count > 0)
             status += L.F(" — {0} colonne(s) texte ignorée(s)", ds.IgnoredColumns.Count);
         if (ds.IsConcatenated)

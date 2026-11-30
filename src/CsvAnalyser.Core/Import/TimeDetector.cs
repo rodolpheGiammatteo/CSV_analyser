@@ -41,6 +41,12 @@ internal static class TimeDetector
                 MakeRelative(ch, first, 1e-3);
                 return new TimeInfo(ch, TimeKind.EpochMilliseconds, DateTimeOffset.FromUnixTimeMilliseconds((long)first).LocalDateTime);
             }
+            // Excel serial dates (days since 30/12/1899, 2000 to 2119) in a column named like a date.
+            if (first >= 36526 && first < 80000 && ch.DisplayName.Contains("date", StringComparison.OrdinalIgnoreCase))
+            {
+                MakeRelative(ch, first, 86400);
+                return new TimeInfo(ch, TimeKind.DateTime, new DateTime(1899, 12, 30).AddDays(first));
+            }
             if ((first >= 1e8 && first < 1e10) || (namedEpoch && first > 0))
             {
                 MakeRelative(ch, first, 1);

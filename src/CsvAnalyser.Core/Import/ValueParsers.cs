@@ -20,8 +20,19 @@ public sealed class NumberParser
 
     public char DecimalSeparator { get; }
 
-    public bool TryParse(ReadOnlySpan<char> text, out double value) =>
-        double.TryParse(text, NumberStyles.Float, _format, out value);
+    /// <summary>Also reads thousands separated by spaces ("1 234,5", including non-breaking spaces).</summary>
+    public bool TryParse(ReadOnlySpan<char> text, out double value)
+    {
+        if (text.IndexOfAny('\u00A0', '\u202F') >= 0)
+        {
+            Span<char> buffer = text.Length <= 128 ? stackalloc char[text.Length] : new char[text.Length];
+            text.CopyTo(buffer);
+            buffer.Replace('\u00A0', ' ');
+            buffer.Replace('\u202F', ' ');
+            return double.TryParse(buffer, NumberStyles.Float | NumberStyles.AllowThousands, _format, out value);
+        }
+        return double.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, _format, out value);
+    }
 
     /// <summary>Returns NaN for empty, invalid or infinite values so they appear as gaps in plots.</summary>
     public double Parse(ReadOnlySpan<char> text) =>
@@ -44,19 +55,52 @@ public sealed class DateParser
 
     private readonly CultureInfo _culture;
     private readonly bool _commaToDot;
+    private readonly bool _clock;
 
-    private DateParser(CultureInfo culture, bool commaToDot)
+    private DateParser(CultureInfo culture, bool commaToDot, bool clock = false)
     {
         _culture = culture;
         _commaToDot = commaToDot;
+        _clock = clock;
+    }
+
+    /// <summary>
+    /// "h:mm", "h:mm:ss" or "h:mm:ss.fff" without a date: seconds from midnight of the reference day, hours beyond
+    /// 23 allowed (an elapsed time "25:00:00").
+    /// </summary>
+    public static DateParser Clock { get; } = new(CultureInfo.InvariantCulture, false, clock: true);
+
+    public bool IsClock => _clock;
+
+    /// <summary>Numbers ("1,5", "1796036275") are not dates: a date has a ":" or two "/", "-" or "." or letters.</summary>
+    public static bool LooksLikeDate(string text)
+    {
+        int slashes = 0, dashes = 0, dots = 0;
+        bool letter = false, digit = false;
+        foreach (char ch in text.Trim().TrimStart('-'))
+        {
+            switch (ch)
+            {
+                case ':':
+                    return true;
+                case '/': slashes++; break;
+                case '-': dashes++; break;
+                case '.': dots++; break;
+            }
+            letter |= char.IsLetter(ch) && ch is not ('e' or 'E');
+            digit |= char.IsDigit(ch);
+        }
+        return digit && (slashes >= 2 || dashes >= 2 || dots >= 2 || letter);
     }
 
     /// <summary>Returns a parser able to read every non-empty sample, or null if the samples are not dates.</summary>
     public static DateParser? TryCreate(IReadOnlyCollection<string> samples)
     {
         var nonEmpty = samples.Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
-        if (nonEmpty.Count == 0)
+        if (nonEmpty.Count == 0 || !nonEmpty.All(LooksLikeDate))
             return null;
+        if (nonEmpty.All(s => TryClock(s, out _)))
+            return Clock;
 
         foreach (var (culture, commaToDot) in Candidates)
         {
@@ -71,6 +115,8 @@ public sealed class DateParser
     {
         if (text.IsWhiteSpace())
             return double.NaN;
+        if (_clock)
+            return TryClock(text, out double clock) ? clock : double.NaN;
 
         DateTime dt;
         bool ok;
@@ -87,5 +133,35 @@ public sealed class DateParser
         }
 
         return ok ? (dt - Reference).TotalSeconds : double.NaN;
+    }
+
+    /// <summary>"h:mm[:ss[.fff]]" (comma or dot before the fraction) as seconds; false for anything else.</summary>
+    public static bool TryClock(ReadOnlySpan<char> text, out double seconds)
+    {
+        seconds = 0;
+        text = text.Trim();
+        int first = text.IndexOf(':');
+        if (first < 1 || first > 4)
+            return false;
+        var rest = text[(first + 1)..];
+        int second = rest.IndexOf(':');
+        var minutes = second < 0 ? rest : rest[..second];
+        var secs = second < 0 ? ReadOnlySpan<char>.Empty : rest[(second + 1)..];
+        if (!int.TryParse(text[..first], NumberStyles.None, CultureInfo.InvariantCulture, out int h)
+            || minutes.Length != 2 || !int.TryParse(minutes, NumberStyles.None, CultureInfo.InvariantCulture, out int m) || m > 59)
+            return false;
+        double s = 0;
+        if (second >= 0)
+        {
+            if (secs.Length < 2 || !char.IsDigit(secs[0]) || !char.IsDigit(secs[1]))
+                return false;
+            Span<char> buffer = stackalloc char[Math.Min(secs.Length, 32)];
+            secs[..buffer.Length].CopyTo(buffer);
+            buffer.Replace(',', '.');
+            if (!double.TryParse(buffer, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out s) || s >= 60)
+                return false;
+        }
+        seconds = h * 3600 + m * 60 + s;
+        return true;
     }
 }

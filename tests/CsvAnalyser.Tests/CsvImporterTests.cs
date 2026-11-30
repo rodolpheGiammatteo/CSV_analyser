@@ -181,6 +181,58 @@ public sealed class CsvImporterTests : IDisposable
         Assert.Equal(8 * 3600 + 30, time.Values[1] + (time == ds.Time?.Channel ? 8 * 3600 : 0), 6);
     }
 
+    [Fact]
+    public void ThousandsSeparatedBySpaces_AreNumbers()
+    {
+        var ds = Load("Time;V\n0;1 234,5\n1;2\u00A0345,5\n");
+        Assert.Equal(TimeKind.Numeric, ds.Time!.Kind);
+        Assert.Equal([1234.5, 2345.5], Get(ds, "V").Values);
+    }
+
+    [Fact]
+    public void QuotedCommaDecimals_AreNotTakenForDates()
+    {
+        var ds = Load("\"Time\",\"V\"\n\"0\",\"1,5\"\n\"1\",\"2,5\"\n");
+        Assert.Equal(TimeKind.Numeric, ds.Time!.Kind);
+        Assert.Equal("Time", ds.Time.Channel.SourceName);
+        Assert.Equal([1.5, 2.5], Get(ds, "V").Values);
+    }
+
+    [Fact]
+    public void Duration_BeyondTwentyFourHours_IsTheTime()
+    {
+        var ds = Load("Duree;V\n23:00:00;1\n25:00:00;2\n48:30:15,5;3\n");
+        Assert.Equal("Duree", ds.Time!.Channel.SourceName);
+        Assert.Equal([0, 7200, 25 * 3600 + 30 * 60 + 15.5], ds.Time.Channel.Values);
+    }
+
+    [Fact]
+    public void TimeOfDayAlone_ContinuesPastMidnight()
+    {
+        var ds = Load("Heure;V\n23:59:58;1\n23:59:59;2\n00:00:01;3\n");
+        Assert.Equal([0, 1, 3], ds.Time!.Channel.Values);
+    }
+
+    [Fact]
+    public void ExcelSerialDate_InAColumnNamedDate()
+    {
+        var ds = Load("Date;V\n46356,5;1\n46356,75;2\n");
+        Assert.Equal(TimeKind.DateTime, ds.Time!.Kind);
+        Assert.Equal(new DateTime(2026, 11, 30, 12, 0, 0), ds.Time.Origin);
+        Assert.Equal(21600, ds.Time.Channel.Values[1], 6);
+    }
+
+    [Theory]
+    [InlineData("1,5", false)]
+    [InlineData("1796036275.387", false)]
+    [InlineData("1,5E-03", false)]
+    [InlineData("30/11/2026", true)]
+    [InlineData("2026-11-30", true)]
+    [InlineData("30.11.2026", true)]
+    [InlineData("14:32", true)]
+    [InlineData("30 nov. 2026", true)]
+    public void LooksLikeDate(string text, bool expected) => Assert.Equal(expected, DateParser.LooksLikeDate(text));
+
     [Theory]
     [InlineData("Courant (A)", "Courant", "A")]
     [InlineData("Température (°C)", "Température", "°C")]

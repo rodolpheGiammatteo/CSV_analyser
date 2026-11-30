@@ -620,6 +620,7 @@
     "Temps (min)": "Time (min)",
     "Temps (h)": "Time (h)",
     "Heure": "Time of day",
-    "Graduations de l'axe du temps : secondes, minutes, heures, heure de la journée ou date (les valeurs restent en secondes pour les mesures et les calculs)": "Time axis labels: seconds, minutes, hours, time of day or date (the values stay in seconds for measurements and calculations)"
+    "Graduations de l'axe du temps : secondes, minutes, heures, heure de la journée ou date (les valeurs restent en secondes pour les mesures et les calculs)": "Time axis labels: seconds, minutes, hours, time of day or date (the values stay in seconds for measurements and calculations)",
+    " — début {0:HH:mm:ss}": " — start {0:HH:mm:ss}"
   }
 }

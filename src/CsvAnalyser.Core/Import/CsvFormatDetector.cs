@@ -79,7 +79,7 @@ public static partial class CsvFormatDetector
             columnDecimals[c] = decimalSeparator;
             // Not numbers with the file's separator, but numbers with the other one (quoted "0,037" in a
             // comma-separated file): that column is read with its own separator.
-            if (kinds[c] == ColumnKind.Text && ClassifyColumn(headers[c], samples[c], other).Item1 == ColumnKind.Numeric)
+            if (kinds[c] is ColumnKind.Text or ColumnKind.Date && ClassifyColumn(headers[c], samples[c], other).Item1 == ColumnKind.Numeric)
             {
                 kinds[c] = ColumnKind.Numeric;
                 dateParsers[c] = null;
@@ -119,13 +119,13 @@ public static partial class CsvFormatDetector
         };
     }
 
-    /// <summary>A date column whose values are only a time of day ("0:00", "14:05:30.25").</summary>
+    /// <summary>A date column whose values are only a time of day or a duration ("0:00", "14:05:30.25", "25:00:00").</summary>
     private static bool IsTimeOfDay(ColumnKind kind, List<string> samples)
     {
         if (kind != ColumnKind.Date)
             return false;
         var nonEmpty = samples.Where(s => s.Trim().Length > 0).ToList();
-        return nonEmpty.Count > 0 && nonEmpty.All(s => TimeOnly().IsMatch(s.Trim()));
+        return nonEmpty.Count > 0 && nonEmpty.All(s => DateParser.TryClock(s, out _));
     }
 
     public static Encoding DetectEncoding(string path)
@@ -334,8 +334,6 @@ public static partial class CsvFormatDetector
     [GeneratedRegex(@"^[+-]?\d+,\d+([eE][+-]?\d+)?$")]
     private static partial Regex CommaDecimal();
 
-    [GeneratedRegex(@"^\d{1,2}:\d{2}(:\d{2}([.,]\d+)?)?$")]
-    private static partial Regex TimeOnly();
 
     [GeneratedRegex(@"^[+-]?\d+\.\d+([eE][+-]?\d+)?$")]
     private static partial Regex DotDecimal();
