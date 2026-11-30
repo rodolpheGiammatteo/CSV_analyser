@@ -248,6 +248,9 @@ public sealed class ComparedFileConfig
 
     /// <summary>Added to its X values (null = 0).</summary>
     public double? Offset { get; set; }
+
+    /// <summary>Its column used as X ("#rows" = row number); null = automatic.</summary>
+    public string? XColumn { get; set; }
 }
 
 public sealed class CurveConfig

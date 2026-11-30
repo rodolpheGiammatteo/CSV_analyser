@@ -55,6 +55,39 @@ public sealed partial class DataSource : ObservableObject
     /// </summary>
     public double TimeShift { get; init; }
 
+    /// <summary>"Automatique" in the X column list of a compared file: follow the main X axis.</summary>
+    public const string AutoX = "";
+
+    /// <summary>"N° de ligne" in the X column list of a compared file.</summary>
+    public const string RowsX = "#rows";
+
+    /// <summary>
+    /// X of a compared file: <see cref="AutoX"/> (its time for the time axis, its column of the same name, else its
+    /// rows), <see cref="RowsX"/>, or the source name of one of its columns (when its time was not recognized).
+    /// </summary>
+    [ObservableProperty]
+    private string _xColumn = AutoX;
+
+    partial void OnXColumnChanged(string value) => _offsetChanged(this);
+
+    /// <summary>Restores the X column of a compared file (project, session, undo) without asking for a redraw.</summary>
+    public void SetXColumnSilently(string? value)
+    {
+#pragma warning disable MVVMTK0034
+        _xColumn = value is null || (value != RowsX && FindColumn(value) is null) ? AutoX : value;
+#pragma warning restore MVVMTK0034
+        OnPropertyChanged(nameof(XColumn));
+    }
+
+    /// <summary>The choices of the X column list in the header of a compared file.</summary>
+    public IReadOnlyList<StyleChoice<string>> XChoices =>
+    [
+        new(AutoX, "Automatique"),
+        new(RowsX, "N° de ligne"),
+        .. Dataset.Channels.Select(c => new StyleChoice<string>(c.SourceName,
+            string.IsNullOrEmpty(c.Unit) ? c.DisplayName : $"{c.DisplayName} [{c.Unit}]")),
+    ];
+
     /// <summary>Restores an offset (project, session, undo) without asking for a redraw.</summary>
     public void SetOffsetSilently(double value)
     {
@@ -89,7 +122,9 @@ public sealed partial class DataSource : ObservableObject
     public double[] XValues(XAxisOption option)
     {
         double[] raw = RawX(option);
-        double shift = Offset + (option.IsTime ? TimeShift : 0);
+        // On the time axis, a dated file drawn on its own time sits at its real time.
+        bool onRealTime = option.IsTime && (IsPrimary || SourceChannel(option) == Dataset.Time?.Channel);
+        double shift = Offset + (onRealTime ? TimeShift : 0);
         if (shift == 0)
             return raw;
         if (_shifted is { } s && ReferenceEquals(s.Raw, raw) && s.Offset == shift)
@@ -119,6 +154,10 @@ public sealed partial class DataSource : ObservableObject
     {
         if (IsPrimary)
             return option.Channel;
+        if (XColumn == RowsX)
+            return null;
+        if (XColumn != AutoX && FindColumn(XColumn) is { } chosen)
+            return chosen;
         if (option.Channel is null)
             return null;
         if (!option.IsTime && !option.IsComputed && FindColumn(option.Channel.SourceName) is { } column)

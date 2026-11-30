@@ -81,7 +81,12 @@ public partial class MainViewModel
         if (PrimarySource is { Offset: not 0 } primary)
             config.XOffset = primary.Offset;
         if (Sources.Count > 1)
-            config.Files = Sources.Skip(1).Select(s => new ComparedFileConfig { Path = s.FilePath, Offset = s.Offset != 0 ? s.Offset : null }).ToList();
+            config.Files = Sources.Skip(1).Select(s => new ComparedFileConfig
+            {
+                Path = s.FilePath,
+                Offset = s.Offset != 0 ? s.Offset : null,
+                XColumn = s.XColumn != DataSource.AutoX ? s.XColumn : null,
+            }).ToList();
         if (IsMeasuring || MeasureA is not null || IsMeasuringY)
         {
             int yGraph = MeasureYGraph is { } mg ? Graphs.IndexOf(mg) : -1;
@@ -153,6 +158,7 @@ public partial class MainViewModel
             {
                 var fc = config.Files is { } files && i - 1 < files.Count ? files[i - 1] : null;
                 Sources[i].SetOffsetSilently(fc?.Offset is { } fo && double.IsFinite(fo) ? fo : 0);
+                Sources[i].SetXColumnSilently(fc?.XColumn);
             }
 
             // Names and units first: a formula may use a renamed curve.

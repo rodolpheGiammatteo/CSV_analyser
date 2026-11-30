@@ -327,6 +327,17 @@
                                                              ToolTip="Ajouté à l'axe X de ce fichier, dans l'unité de l'axe X, pour l'aligner sur les autres (Entrée pour appliquer)"
                                                              KeyDown="OnOffsetKeyDown" />
                                                 </StackPanel>
+                                                <!-- Compared files only: which of its columns is its X (when its time is not recognized). -->
+                                                <DockPanel Margin="0,6,0,0"
+                                                           Visibility="{Binding Name.IsPrimary, Converter={StaticResource InverseBoolToVisibility}}">
+                                                    <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                               Foreground="{DynamicResource AppSecondaryTextBrush}" Text="Axe X" />
+                                                    <ComboBox ItemsSource="{Binding Name.XChoices}"
+                                                              SelectedValuePath="Value"
+                                                              DisplayMemberPath="Label"
+                                                              SelectedValue="{Binding Name.XColumn}"
+                                                              ToolTip="La colonne de ce fichier qui sert d'axe X. Automatique : son temps pour l'axe du temps, sinon sa colonne de même nom que l'axe X choisi" />
+                                                </DockPanel>
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>

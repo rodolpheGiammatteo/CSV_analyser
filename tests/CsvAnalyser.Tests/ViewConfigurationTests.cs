@@ -67,7 +67,7 @@ public class ViewConfigurationTests
         var config = new ViewConfiguration
         {
             XOffset = -1.5,
-            Files = [new ComparedFileConfig { Path = @"C:\essais\essai 2.csv", Offset = 12.5 }],
+            Files = [new ComparedFileConfig { Path = @"C:\essais\essai 2.csv", Offset = 12.5, XColumn = "Heure" }],
             Curves =
             [
                 new CurveConfig { Column = "Vitesse", Plotted = true },
@@ -83,6 +83,7 @@ public class ViewConfigurationTests
         var file = Assert.Single(back.Files!);
         Assert.Equal(@"C:\essais\essai 2.csv", file.Path);
         Assert.Equal(12.5, file.Offset);
+        Assert.Equal("Heure", file.XColumn);
         Assert.Equal([null, 1, 1], back.Curves.Select(c => c.File));
         Assert.Equal(1, Assert.Single(back.Annotations!).CurveFile);
         // Only the opened file's columns are checked against it.
