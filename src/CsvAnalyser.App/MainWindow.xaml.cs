@@ -200,21 +200,90 @@ public partial class MainWindow : FluentWindow
         CursorHostBottom.MaxHeight = Math.Max(100, PlotColumn.ActualHeight * 0.35 / scale);
     }
 
-    /// <summary>The recent files, most recent first, in a menu under the clock button.</summary>
-    private void OnRecentMenu(object sender, RoutedEventArgs e)
+    /// <summary>
+    /// The "Fichier" button: opening (a file or project, recent files, several files end to end or to compare),
+    /// adding files to the open one, the project, the layout and the export. Entries that cannot apply are left out.
+    /// </summary>
+    private void OnFileMenu(object sender, RoutedEventArgs e) => ShowFileMenu(recentOnly: false);
+
+    /// <summary>The recent files alone (shortcut "Fichiers récents"), under the Fichier button.</summary>
+    private void ShowRecentMenu() => ShowFileMenu(recentOnly: true);
+
+    private void ShowFileMenu(bool recentOnly)
     {
+        var vm = _viewModel;
+        bool hasData = vm.Dataset is not null;
         var menu = new ContextMenu
         {
-            PlacementTarget = (UIElement)sender,
+            PlacementTarget = FileButton,
             Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
         };
+        string Gesture(string id) => CurrentShortcuts.TryGetValue(id, out var g) ? Services.ShortcutGesture.Display(g) : "";
+        System.Windows.Controls.MenuItem Item(string header, SymbolRegular icon, System.Windows.Input.ICommand command,
+            string? shortcut = null, string? tip = null) => new()
+            {
+                Header = L.T(header),
+                Icon = new SymbolIcon(icon),
+                Command = command,
+                InputGestureText = shortcut is null ? "" : Gesture(shortcut),
+                ToolTip = tip is null ? null : L.T(tip),
+            };
+
+        if (recentOnly)
+        {
+            AddRecentItems(menu.Items);
+            menu.IsOpen = true;
+            return;
+        }
+
+        menu.Items.Add(Item("Ouvrir un fichier CSV ou un projet…", SymbolRegular.FolderOpen24, vm.OpenCommand, "file.open"));
+        var recent = new System.Windows.Controls.MenuItem
+        {
+            Header = L.T("Fichiers récents"),
+            Icon = new SymbolIcon(SymbolRegular.History24),
+            InputGestureText = Gesture("file.recent"),
+        };
+        AddRecentItems(recent.Items);
+        menu.Items.Add(recent);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Item("Ouvrir un fichier CSV…", SymbolRegular.DocumentTable24, vm.OpenCsvCommand, "file.openCsv"));
+        menu.Items.Add(Item("Ouvrir un projet…", SymbolRegular.DocumentData24, vm.OpenProjectCommand, "file.openProject"));
+        menu.Items.Add(Item("Ouvrir des fichiers bout à bout…", SymbolRegular.DocumentMultiple24, vm.OpenEndToEndCommand, "file.openEndToEnd",
+            "Plusieurs fichiers d'un même enregistrement ouverts comme un seul, dans l'ordre de leur date de début"));
+        menu.Items.Add(Item("Ouvrir des fichiers pour les comparer…", SymbolRegular.DocumentCopy24, vm.OpenCompareCommand, "file.openCompare",
+            "Le premier fichier (par ordre de nom) sert de référence ; les autres sont tracés sur leur propre axe X, recalable"));
+        if (hasData)
+        {
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Item("Ajouter à la suite du fichier ouvert…", SymbolRegular.DocumentArrowRight24, vm.AppendFilesCommand, "file.append",
+                "Un enregistrement arrêté puis repris : les fichiers sont mis bout à bout, dans l'ordre de leur date de début"));
+            menu.Items.Add(Item("Ajouter un fichier pour comparer…", SymbolRegular.DocumentAdd24, vm.AddCompareFileCommand, "file.compare",
+                "Un autre enregistrement tracé sur son propre axe X, recalable, pour le comparer au fichier ouvert"));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Item("Enregistrer le projet", SymbolRegular.Save24, vm.SaveProjectCommand, "file.save"));
+            menu.Items.Add(Item("Enregistrer le projet sous…", SymbolRegular.SaveEdit24, vm.SaveProjectAsCommand, "file.saveAs"));
+            menu.Items.Add(Item("Ouvrir l'emplacement du fichier", SymbolRegular.Folder24, vm.ShowFileInExplorerCommand, null,
+                "Ouvre l'Explorateur sur le dossier du fichier CSV"));
+            if (vm.HasProject)
+                menu.Items.Add(Item("Ouvrir l'emplacement du projet", SymbolRegular.Folder24, vm.ShowProjectInExplorerCommand, null,
+                    "Ouvre l'Explorateur sur le dossier du fichier projet"));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Item("Appliquer une mise en page au fichier ouvert…", SymbolRegular.DocumentArrowLeft24, vm.OpenConfigurationCommand));
+            menu.Items.Add(Item("Exporter en CSV…", SymbolRegular.ArrowExportLtr24, vm.ExportCommand, "file.export"));
+        }
+        menu.IsOpen = true;
+    }
+
+    /// <summary>The recent files, most recent first, then "Vider la liste".</summary>
+    private void AddRecentItems(ItemCollection items)
+    {
         if (_viewModel.RecentFiles.Count == 0)
-            menu.Items.Add(new System.Windows.Controls.MenuItem { Header = L.T("Aucun fichier récent"), IsEnabled = false });
+            items.Add(new System.Windows.Controls.MenuItem { Header = L.T("Aucun fichier récent"), IsEnabled = false });
         foreach (var recent in _viewModel.RecentFiles)
         {
-            menu.Items.Add(new System.Windows.Controls.MenuItem
+            items.Add(new System.Windows.Controls.MenuItem
             {
-                Header = recent.Name,
+                Header = recent.Name.Replace("_", "__"), // "_" would be an access key
                 ToolTip = recent.Path,
                 Icon = new SymbolIcon(recent.IsProject ? SymbolRegular.DocumentData24 : SymbolRegular.DocumentTable24),
                 Command = _viewModel.OpenRecentCommand,
@@ -223,10 +292,9 @@ public partial class MainWindow : FluentWindow
         }
         if (_viewModel.RecentFiles.Count > 0)
         {
-            menu.Items.Add(new Separator());
-            menu.Items.Add(new System.Windows.Controls.MenuItem { Header = L.T("Vider la liste"), Command = _viewModel.ClearRecentCommand });
+            items.Add(new Separator());
+            items.Add(new System.Windows.Controls.MenuItem { Header = L.T("Vider la liste"), Command = _viewModel.ClearRecentCommand });
         }
-        menu.IsOpen = true;
     }
 
     /// <summary>A toolbar button whose menu opens on a left click.</summary>
