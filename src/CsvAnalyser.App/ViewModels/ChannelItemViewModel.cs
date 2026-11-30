@@ -16,6 +16,9 @@ public interface IChannelHost
 
     /// <summary>A theme palette color not used by another plotted curve.</summary>
     ScottPlot.Color PickAutoColor(ChannelItemViewModel item);
+
+    /// <summary>The line style of a curve nobody chose one for (a compared file may get a pattern of its own).</summary>
+    CurveLine DefaultLine(ChannelItemViewModel item);
 }
 
 public partial class ChannelItemViewModel : ObservableObject
@@ -44,10 +47,27 @@ public partial class ChannelItemViewModel : ObservableObject
     private CurveLine _line = CurveLine.Solid;
 
     /// <summary>
-    /// The line style was chosen (settings window, configuration), even "Continu": a compared file then keeps it
-    /// instead of its automatic pattern (<see cref="MainViewModel.CompareLine"/>).
+    /// The line style was chosen (settings window, configuration), even "Continu"; false while it is the automatic
+    /// one (<see cref="IChannelHost.DefaultLine"/>: a pattern per compared file), which then follows the options.
     /// </summary>
     public bool IsLineCustom { get; set; }
+
+    private bool _settingAutoLine;
+
+    /// <summary>Sets the automatic line style (shown as such in the settings window), not a user choice.</summary>
+    public void SetAutoLine(CurveLine value)
+    {
+        _settingAutoLine = true;
+        try
+        {
+            Line = value;
+        }
+        finally
+        {
+            _settingAutoLine = false;
+        }
+        IsLineCustom = false;
+    }
 
     [ObservableProperty]
     private double _lineWidth = CurveStyleChoices.DefaultLineWidth;
@@ -153,7 +173,7 @@ public partial class ChannelItemViewModel : ObservableObject
     /// <summary>Nothing changed by the user: name, unit, color, line, markers and axis as when the file was opened.</summary>
     public bool IsDefaultAppearance =>
         Name == _originalName && Unit == _originalUnit && !IsColorCustom
-        && Line == CurveLine.Solid && !IsLineCustom && LineWidth == CurveStyleChoices.DefaultLineWidth
+        && !IsLineCustom && LineWidth == CurveStyleChoices.DefaultLineWidth
         && Marker == CurveMarker.None && MarkerSize == CurveStyleChoices.DefaultMarkerSize && MarkerSpacing == 0 && Opacity == 1
         && AxisChoice == AutoAxis;
 
@@ -213,8 +233,7 @@ public partial class ChannelItemViewModel : ObservableObject
     {
         Name = _originalName;
         Unit = _originalUnit;
-        Line = CurveLine.Solid;
-        IsLineCustom = false;
+        SetAutoLine(_host.DefaultLine(this));
         LineWidth = CurveStyleChoices.DefaultLineWidth;
         Marker = CurveMarker.None;
         MarkerSize = CurveStyleChoices.DefaultMarkerSize;
@@ -250,7 +269,8 @@ public partial class ChannelItemViewModel : ObservableObject
 
     partial void OnLineChanged(CurveLine value)
     {
-        IsLineCustom = true;
+        if (!_settingAutoLine)
+            IsLineCustom = true;
         _host.OnAppearanceChanged(this);
     }
 

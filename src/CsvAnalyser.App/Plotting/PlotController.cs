@@ -746,7 +746,7 @@ public sealed partial class PlotController : IPlotView
                     piece.Color = item.Color.WithAlpha(item.Opacity);
                     piece.LegendText = piece == signal ? item.LegendText : "";
                     piece.LineWidth = item.IsLineVisible ? (float)item.LineWidth * _scale : 0;
-                    piece.LinePattern = ToPattern(_vm.CompareLine(item) ?? item.Line);
+                    piece.LinePattern = ToPattern(item.Line);
                     piece.MarkerShape = ToShape(item.Marker);
                     piece.MarkerSize = item.HasMarkers && !spaced ? (float)item.MarkerSize * _scale : 0;
                 }

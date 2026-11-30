@@ -36,6 +36,7 @@ public partial class MainViewModel
         {
             foreach (var item in PlottedChannels.Where(c => c.IsCompared && !c.IsColorCustom))
                 item.Color = CompareColor(item) ?? item.Color;
+            ApplyAutoLines(Channels.Where(c => c.IsCompared));
             RaisePlotChanged(PlotChange.Appearance);
         }
     }
@@ -48,11 +49,25 @@ public partial class MainViewModel
     public bool IsXSortedFor(ChannelItemViewModel item) =>
         (item.Source ?? PrimarySource) is not { } source || SelectedXAxis is not { } option || source.IsXSorted(option);
 
-    /// <summary>Line pattern of a compared file when <see cref="CompareSameColor"/> is on (its curves keep the same colors).</summary>
-    public CurveLine? CompareLine(ChannelItemViewModel item) =>
-        CompareSameColor && item.IsCompared && item.Line == CurveLine.Solid && !item.IsLineCustom
+    /// <summary>
+    /// Automatic line style: a pattern per compared file when <see cref="CompareSameColor"/> is on (its curves keep the
+    /// colors of the opened file), else a solid line. Set on the curve itself, so its settings show what is drawn.
+    /// </summary>
+    public CurveLine DefaultLine(ChannelItemViewModel item) =>
+        CompareSameColor && item.IsCompared
             ? (item.Source!.Index % 3) switch { 1 => CurveLine.Dashed, 2 => CurveLine.Dotted, _ => CurveLine.DenselyDashed }
-            : null;
+            : CurveLine.Solid;
+
+    /// <summary>The curves whose line style nobody chose follow the automatic one again.</summary>
+    private void ApplyAutoLines(IEnumerable<ChannelItemViewModel> items)
+    {
+        foreach (var item in items.Where(c => !c.IsLineCustom))
+        {
+            var line = DefaultLine(item);
+            if (item.Line != line)
+                item.SetAutoLine(line);
+        }
+    }
 
     /// <summary>With <see cref="CompareSameColor"/>: the color of the same column of the opened file.</summary>
     private ScottPlot.Color? CompareColor(ChannelItemViewModel item)
@@ -112,8 +127,10 @@ public partial class MainViewModel
             var source = new DataSource(dataset, Sources.Count, OnSourceOffsetChanged);
             source.SetOffsetSilently(offset);
             Sources.Add(source);
-            foreach (var channel in dataset.Channels)
-                Channels.Add(new ChannelItemViewModel(channel, this) { Source = source });
+            var added = dataset.Channels.Select(channel => new ChannelItemViewModel(channel, this) { Source = source }).ToList();
+            foreach (var item in added)
+                Channels.Add(item);
+            ApplyAutoLines(added);
             UpdateSourceDisplay();
             if (resetHistory)
                 ResetHistory();

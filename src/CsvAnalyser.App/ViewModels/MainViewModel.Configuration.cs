@@ -111,7 +111,7 @@ public partial class MainViewModel
             Graph = graphIndex >= 0 ? graphIndex : null,
             Axis = item.AxisChoice == ChannelItemViewModel.AutoAxis ? null : item.AxisChoice,
             Color = item.IsColorCustom ? item.ColorHex : null,
-            Line = item.Line != CurveLine.Solid || item.IsLineCustom ? item.Line.ToString() : null,
+            Line = item.IsLineCustom ? item.Line.ToString() : null, // an automatic style is not saved: it follows the options
             LineWidth = item.LineWidth != CurveStyleChoices.DefaultLineWidth ? item.LineWidth : null,
             Marker = item.Marker != CurveMarker.None ? item.Marker.ToString() : null,
             MarkerSize = item.MarkerSize != CurveStyleChoices.DefaultMarkerSize ? item.MarkerSize : null,

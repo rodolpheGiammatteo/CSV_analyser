@@ -479,6 +479,8 @@ public partial class MainViewModel : ObservableObject, IChannelHost
 
     ScottPlot.Color IChannelHost.PickAutoColor(ChannelItemViewModel item) => NextColor(except: item);
 
+    CurveLine IChannelHost.DefaultLine(ChannelItemViewModel item) => DefaultLine(item);
+
     /// <summary>Opens the settings of a curve (pencil button or double-click in the list).</summary>
     public event EventHandler<ChannelItemViewModel>? EditChannelRequested;
 
