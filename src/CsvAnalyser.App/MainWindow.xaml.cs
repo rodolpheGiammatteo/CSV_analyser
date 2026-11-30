@@ -200,8 +200,11 @@ public partial class MainWindow : FluentWindow
         CursorHostBottom.MaxHeight = Math.Max(100, PlotColumn.ActualHeight * 0.35 / scale);
     }
 
-    /// <summary>The recent files, most recent first, in a menu under the clock button.</summary>
-    private void OnRecentMenu(object sender, RoutedEventArgs e)
+    /// <summary>
+    /// The button beside Ouvrir: several files as one recording, more files after the open one, or files to compare
+    /// (the last two only once a file is open).
+    /// </summary>
+    private void OnOpenMoreMenu(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu
         {
@@ -209,24 +212,6 @@ public partial class MainWindow : FluentWindow
             Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
         };
         string Gesture(string id) => CurrentShortcuts.TryGetValue(id, out var g) ? Services.ShortcutGesture.Display(g) : "";
-        if (_viewModel.Dataset is not null)
-        {
-            menu.Items.Add(new System.Windows.Controls.MenuItem
-            {
-                Header = L.T("Ajouter un fichier pour comparer…"),
-                Icon = new SymbolIcon(SymbolRegular.DocumentAdd24),
-                InputGestureText = Gesture("file.compare"),
-                Command = _viewModel.AddCompareFileCommand,
-            });
-            menu.Items.Add(new System.Windows.Controls.MenuItem
-            {
-                Header = L.T("Ajouter à la suite du fichier ouvert…"),
-                ToolTip = L.T("Un enregistrement arrêté puis repris : les fichiers sont mis bout à bout, dans l'ordre de leur date de début"),
-                Icon = new SymbolIcon(SymbolRegular.DocumentArrowRight24),
-                InputGestureText = Gesture("file.append"),
-                Command = _viewModel.AppendFilesCommand,
-            });
-        }
         menu.Items.Add(new System.Windows.Controls.MenuItem
         {
             Header = L.T("Ouvrir des fichiers bout à bout…"),
@@ -235,7 +220,37 @@ public partial class MainWindow : FluentWindow
             InputGestureText = Gesture("file.openEndToEnd"),
             Command = _viewModel.OpenEndToEndCommand,
         });
-        menu.Items.Add(new Separator());
+        if (_viewModel.Dataset is not null)
+        {
+            menu.Items.Add(new System.Windows.Controls.MenuItem
+            {
+                Header = L.T("Ajouter à la suite du fichier ouvert…"),
+                ToolTip = L.T("Un enregistrement arrêté puis repris : les fichiers sont mis bout à bout, dans l'ordre de leur date de début"),
+                Icon = new SymbolIcon(SymbolRegular.DocumentArrowRight24),
+                InputGestureText = Gesture("file.append"),
+                Command = _viewModel.AppendFilesCommand,
+            });
+            menu.Items.Add(new Separator());
+            menu.Items.Add(new System.Windows.Controls.MenuItem
+            {
+                Header = L.T("Ajouter un fichier pour comparer…"),
+                ToolTip = L.T("Un autre enregistrement tracé sur son propre axe X, recalable, pour le comparer au fichier ouvert"),
+                Icon = new SymbolIcon(SymbolRegular.DocumentAdd24),
+                InputGestureText = Gesture("file.compare"),
+                Command = _viewModel.AddCompareFileCommand,
+            });
+        }
+        menu.IsOpen = true;
+    }
+
+    /// <summary>The recent files, most recent first, in a menu under the clock button.</summary>
+    private void OnRecentMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = (UIElement)sender,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        };
         if (_viewModel.RecentFiles.Count == 0)
             menu.Items.Add(new System.Windows.Controls.MenuItem { Header = L.T("Aucun fichier récent"), IsEnabled = false });
         foreach (var recent in _viewModel.RecentFiles)

@@ -93,6 +93,10 @@
                            ToolTip="Ouvrir un fichier CSV ou un projet"
                            controls:ShortcutHint.Action="file.open"
                            Command="{Binding OpenCommand}" />
+                <ui:Button x:Name="OpenMoreButton"
+                           Icon="{ui:SymbolIcon DocumentMultiple24}"
+                           ToolTip="Ouvrir plusieurs fichiers : bout à bout, à la suite du fichier ouvert, ou pour comparer"
+                           Click="OnOpenMoreMenu" />
                 <ui:Button x:Name="RecentButton"
                            Icon="{ui:SymbolIcon History24}"
                            ToolTip="Ouvrir un fichier récent"

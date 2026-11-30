@@ -603,6 +603,8 @@
     "{0} + {1} fichier(s)": "{0} + {1} file(s)",
     " — {0} fichiers mis bout à bout": " — {0} files put end to end",
     "Fichiers à mettre à la suite introuvables (déplacés ou renommés ?) :\n{0}": "Files to append not found (moved or renamed?):\n{0}",
-    "Fichiers bout à bout": "Files end to end"
+    "Fichiers bout à bout": "Files end to end",
+    "Ouvrir plusieurs fichiers : bout à bout, à la suite du fichier ouvert, ou pour comparer": "Open several files: end to end, after the open file, or to compare",
+    "Un autre enregistrement tracé sur son propre axe X, recalable, pour le comparer au fichier ouvert": "Another recording drawn on its own X axis, which can be shifted, to compare with the open file"
   }
 }
