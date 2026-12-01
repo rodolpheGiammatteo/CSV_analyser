@@ -70,7 +70,9 @@
 
             <!-- Texte -->
             <TextBlock Style="{StaticResource SectionTitle}" Text="Texte" />
-            <ui:TextBox x:Name="TextField" Margin="0,0,0,18" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged, Delay=300}" />
+            <ui:TextBox x:Name="TextField" Margin="0,0,0,18" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" MaxHeight="160"
+                        VerticalScrollBarVisibility="Auto" ToolTip="Entrée : nouvelle ligne"
+                        Text="{Binding Text, UpdateSourceTrigger=PropertyChanged, Delay=300}" />
 
             <!-- Couleur -->
             <TextBlock Style="{StaticResource SectionTitle}" Text="Couleur" />

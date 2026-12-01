@@ -710,6 +710,8 @@
     "Unité du temps : une dérivée par minute, une intégrale en heures (kW donne des kWh)…": "Unit of time: a derivative per minute, an integral in hours (kW gives kWh)…",
     "Cacher le graphe pour le moment (ses courbes restent dedans)": "Hide the graph for now (its curves stay in it)",
     "Graphe caché : cliquer pour l'afficher de nouveau": "Hidden graph: click to show it again",
-    "{0} (caché)": "{0} (hidden)"
+    "{0} (caché)": "{0} (hidden)",
+    "Entrée : valider — Maj+Entrée : nouvelle ligne — Échap : annuler": "Enter: confirm — Shift+Enter: new line — Esc: cancel",
+    "Entrée : nouvelle ligne": "Enter: new line"
   }
 }

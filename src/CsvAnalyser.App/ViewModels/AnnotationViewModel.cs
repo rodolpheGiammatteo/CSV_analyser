@@ -155,7 +155,16 @@ public partial class AnnotationViewModel : ObservableObject
         _ => L.T("Repère"),
     };
 
-    public string ListText => string.IsNullOrWhiteSpace(Text) ? KindLabel : Text;
+    public string ListText => string.IsNullOrWhiteSpace(Text) ? KindLabel : OneLine(Text);
+
+    /// <summary>The text as drawn on the graph: line breaks kept ("\n" only), else the kind.</summary>
+    public string LabelText => string.IsNullOrWhiteSpace(Text) ? KindLabel : TextLines(Text);
+
+    /// <summary>Line breaks as "\n" (a text box gives "\r\n").</summary>
+    public static string TextLines(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n').Trim();
+
+    /// <summary>On one line, for lists and menus: the line breaks become spaces.</summary>
+    public static string OneLine(string text) => string.Join(" ", TextLines(text).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
     /// <summary>"repère · t = 12,5 s", "zone · 10 s → 25 s", "note · Pression · t = 4 s".</summary>
     public string PositionText => Kind switch

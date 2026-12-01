@@ -377,7 +377,8 @@ public sealed class AnnotationConfig
     {
         var zones = annotations
             .Where(a => a.Kind == Zone && a.EndRow is not null)
-            .Select(a => (Start: Math.Min(a.Row, a.EndRow!.Value), End: Math.Max(a.Row, a.EndRow!.Value), a.Text))
+            .Select(a => (Start: Math.Min(a.Row, a.EndRow!.Value), End: Math.Max(a.Row, a.EndRow!.Value),
+                Text: string.Join(" ", a.Text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)))) // one CSV field
             .OrderBy(z => z.Start)
             .ToList();
         return row =>

@@ -106,7 +106,7 @@ public sealed partial class PlotController
             IEnumerable<GraphRender> labelled = only is not null ? [only] : _graphs.Where(g => g.IsTop);
             foreach (var g in labelled)
             {
-                var text = g.Plot.Add.Text(Shorten(a.ListText), x, 0);
+                var text = g.Plot.Add.Text(Shorten(a.LabelText), x, 0);
                 text.Axes.YAxis = g.Plot.Axes.Left;
                 text.Alignment = Alignment.UpperCenter;
                 text.LabelStyle.FontSize = (float)a.FontSize * FontScale;
@@ -137,7 +137,7 @@ public sealed partial class PlotController
         marker.LineWidth = (float)a.LineWidth * _scale;
         marker.LegendText = "";
 
-        var text = plot.Add.Text(a.Text.Length > 0 ? a.Text : a.KindLabel, x, y);
+        var text = plot.Add.Text(a.LabelText, x, y);
         text.Axes.YAxis = series.Axis;
         text.Alignment = Alignment.LowerLeft;
         text.OffsetX = (float)a.LabelOffsetX * _scale;
@@ -174,7 +174,16 @@ public sealed partial class PlotController
     /// <summary>A name inside a menu entry: "_" would be taken as an access key (and disappear), so it is doubled.</summary>
     private static string MenuText(string text) => Shorten(text).Replace("_", "__");
 
-    private static string Shorten(string text) => text.Length <= MaxLabelLength ? text : text[..(MaxLabelLength - 1)] + "…";
+    /// <summary>Each line cut to <see cref="MaxLabelLength"/> characters.</summary>
+    private static string Shorten(string text) => string.Join("\n", text.Split('\n')
+        .Select(line => line.Length <= MaxLabelLength ? line : line[..(MaxLabelLength - 1)] + "…"));
+
+    /// <summary>Longest line and number of lines of a label (for its size before it is drawn).</summary>
+    private static (int Longest, int Count) LineSize(string text)
+    {
+        var lines = text.Split('\n');
+        return (lines.Max(l => l.Length), lines.Length);
+    }
 
     /// <summary>White text on dark colors, black on light ones.</summary>
     private static ScottPlot.Color ReadableOn(ScottPlot.Color c) =>
@@ -205,12 +214,15 @@ public sealed partial class PlotController
                 double center = (left + right) / 2;
                 label.Text.Location = new Coordinates(center, y.Max);
                 float pixel = plot.GetPixel(new Coordinates(center, y.Max), plot.Axes.Bottom, plot.Axes.Left).X;
-                float width = label.Text.LabelText.Length * label.Text.LabelStyle.FontSize * 0.6f + 8 * _scale;
+                float width = LineSize(label.Text.LabelText).Longest * label.Text.LabelStyle.FontSize * 0.6f + 8 * _scale;
                 placed.Add((label, pixel, width));
             }
 
-            // Greedy rows: each name goes on the first row where it does not touch the previous one.
+            // Greedy rows: each name goes on the first row where it does not touch the previous one; a row is as
+            // high as its tallest name (a name may have several lines).
             var rowEnds = new List<float>();
+            var rowHeights = new List<float>();
+            var rows = new List<(AnnotationLabel Label, int Row)>();
             foreach (var (label, pixel, width) in placed.OrderBy(p => p.Pixel))
             {
                 float start = pixel - width / 2;
@@ -218,11 +230,17 @@ public sealed partial class PlotController
                 if (row < 0)
                 {
                     rowEnds.Add(0);
+                    rowHeights.Add(0);
                     row = rowEnds.Count - 1;
                 }
                 rowEnds[row] = pixel + width / 2;
-                label.Text.OffsetY = 3 * _scale + row * (label.Text.LabelStyle.FontSize * 1.5f + 6 * _scale);
+                var style = label.Text.LabelStyle;
+                rowHeights[row] = Math.Max(rowHeights[row],
+                    LineSize(label.Text.LabelText).Count * style.FontSize * 1.3f + style.FontSize * 0.2f + 6 * _scale);
+                rows.Add((label, row));
             }
+            foreach (var (label, row) in rows)
+                label.Text.OffsetY = 3 * _scale + rowHeights.Take(row).Sum();
         }
     }
 
@@ -271,8 +289,9 @@ public sealed partial class PlotController
     private PixelRect EstimatedBubble(NoteRender note, Pixel anchor)
     {
         var style = note.Text.LabelStyle;
-        float width = note.Text.LabelText.Length * style.FontSize * 0.6f + style.PixelPadding.Horizontal;
-        float height = style.FontSize * 1.3f + style.PixelPadding.Vertical;
+        var (longest, count) = LineSize(note.Text.LabelText);
+        float width = longest * style.FontSize * 0.6f + style.PixelPadding.Horizontal;
+        float height = count * style.FontSize * 1.3f + style.PixelPadding.Vertical;
         return new PixelRect(anchor.X, anchor.X + width, anchor.Y, anchor.Y - height);
     }
 
@@ -501,7 +520,8 @@ public sealed partial class PlotController
     /// </summary>
     private void ShowAnnotationEditor(AnnotationViewModel a, System.Windows.Point position, bool isNew)
     {
-        var box = new Wpf.Ui.Controls.TextBox { MinWidth = 220, Text = a.Text };
+        // Entrée validates, Maj+Entrée starts a new line.
+        var box = new Wpf.Ui.Controls.TextBox { MinWidth = 220, MaxWidth = 360, Text = a.Text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap };
         var header = new System.Windows.Controls.TextBlock { Text = a.KindLabel, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
         header.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "AppMenuForeground");
         var swatches = new System.Windows.Controls.WrapPanel { Margin = new Thickness(0, 8, 0, 0), MaxWidth = 240 };
@@ -518,7 +538,7 @@ public sealed partial class PlotController
             swatches.Children.Add(swatch);
         }
         var more = new Wpf.Ui.Controls.Button { Content = L.T("Réglages…"), Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(10, 4, 10, 4) };
-        var hint = new System.Windows.Controls.TextBlock { Text = L.T("Entrée : valider — Échap : annuler"), FontSize = 11, Margin = new Thickness(0, 6, 0, 0) };
+        var hint = new System.Windows.Controls.TextBlock { Text = L.T("Entrée : valider — Maj+Entrée : nouvelle ligne — Échap : annuler"), FontSize = 11, Margin = new Thickness(0, 6, 0, 0), MaxWidth = 240, TextWrapping = TextWrapping.Wrap };
         hint.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "AppSecondaryTextBrush");
         var border = new System.Windows.Controls.Border
         {
@@ -542,10 +562,11 @@ public sealed partial class PlotController
         bool cancelled = false;
         void Apply()
         {
-            if (!cancelled && box.Text.Trim().Length > 0 && box.Text.Trim() != a.Text)
-                a.Text = box.Text.Trim();
+            string typed = AnnotationViewModel.TextLines(box.Text);
+            if (!cancelled && typed.Length > 0 && typed != a.Text)
+                a.Text = typed;
         }
-        box.KeyDown += (_, k) =>
+        box.PreviewKeyDown += (_, k) => // before the text box, which takes Entrée for a new line
         {
             if (k.Key == Key.Escape)
             {
@@ -555,7 +576,7 @@ public sealed partial class PlotController
                     _vm.DeleteAnnotation(a);
                 k.Handled = true;
             }
-            else if (k.Key == Key.Enter)
+            else if (k.Key == Key.Enter && !Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
             {
                 k.Handled = true;
                 popup.IsOpen = false;
