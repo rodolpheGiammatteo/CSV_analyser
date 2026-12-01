@@ -173,8 +173,8 @@ public static class UiScaling
             window.Width = Math.Min(size.Width * scale, area.Width - 20);
         if (double.IsFinite(size.Height))
             window.MaxHeight = Math.Min(size.Height * scale, area.Height - 20);
-        else
-            window.MaxHeight = area.Height - 20;
+        else if (window.ResizeMode == ResizeMode.NoResize)
+            window.MaxHeight = area.Height - 20; // a resizable window may be maximized or moved to a taller screen
         if (window.IsLoaded)
             window.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => FitScreen(window));
     }

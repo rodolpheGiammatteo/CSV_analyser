@@ -49,6 +49,17 @@ public sealed class AppSettings
 
     public bool WindowMaximized { get; set; }
 
+    /// <summary>Position, size and state of the graphs window (not modal: it may sit on another screen).</summary>
+    public double? AxesWindowLeft { get; set; }
+
+    public double? AxesWindowTop { get; set; }
+
+    public double? AxesWindowWidth { get; set; }
+
+    public double? AxesWindowHeight { get; set; }
+
+    public bool AxesWindowMaximized { get; set; }
+
     /// <summary>Width of the curve list column.</summary>
     public double? CurveListWidth { get; set; }
 

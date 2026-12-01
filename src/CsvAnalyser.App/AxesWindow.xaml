@@ -6,9 +6,9 @@
                  xmlns:controls="clr-namespace:CsvAnalyser.App.Controls"
                  Title="Graphes et axes"
                  Width="920"
-                 SizeToContent="Height"
-                 MaxHeight="880"
-                 ResizeMode="NoResize"
+                 Height="820"
+                 MinWidth="620"
+                 MinHeight="400"
                  ShowInTaskbar="False"
                  WindowStartupLocation="CenterOwner"
                  ExtendsContentIntoTitleBar="True"
@@ -60,7 +60,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ui:TitleBar Grid.Row="0" Title="Graphes et axes" ShowMinimize="False" ShowMaximize="False" />
+        <ui:TitleBar Grid.Row="0" Title="Graphes et axes" ShowMinimize="False" />
 
         <DockPanel Grid.Row="1" Margin="24,0,24,12" LastChildFill="False">
             <ui:Button DockPanel.Dock="Left"

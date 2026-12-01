@@ -30,14 +30,60 @@ public partial class AxesWindow : FluentWindow
             viewModel.EndGraphEditing();
         };
 
-        if (focus is not null && viewModel.Graphs.IndexOf(focus) is > 0 and var index)
+        RestorePlacement();
+        Closing += (_, _) => SavePlacement();
+        Loaded += (_, _) => ShowGraph(focus);
+    }
+
+    /// <summary>Scrolls to a graph (the window is not modal: asked again while open, it just shows that graph).</summary>
+    public void ShowGraph(GraphViewModel? graph)
+    {
+        if (graph is null || _vm.Graphs.IndexOf(graph) is not (> 0 and var index))
+            return;
+        Dispatcher.BeginInvoke(() =>
         {
-            Loaded += (_, _) =>
+            if (GraphList.ItemContainerGenerator.ContainerFromIndex(index) is FrameworkElement item)
+                item.BringIntoView();
+        }, DispatcherPriority.Loaded);
+    }
+
+    // ---- Position, size and state, kept between openings (on a second screen too) ----
+
+    private void RestorePlacement()
+    {
+        var s = _vm.Settings;
+        if (s.AxesWindowWidth is > 300 and var w && s.AxesWindowHeight is > 200 and var h
+            && s.AxesWindowLeft is { } left && s.AxesWindowTop is { } top)
+        {
+            // Only if it would still be visible (a screen may have been unplugged).
+            var screens = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+                SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+            if (screens.IntersectsWith(new Rect(left + 40, top + 10, Math.Max(1, w - 80), 40)))
             {
-                if (GraphList.ItemContainerGenerator.ContainerFromIndex(index) is FrameworkElement item)
-                    item.BringIntoView();
-            };
+                WindowStartupLocation = WindowStartupLocation.Manual;
+                Left = left;
+                Top = top;
+                Width = w;
+                Height = h;
+            }
         }
+        if (s.AxesWindowMaximized)
+            Loaded += (_, _) => WindowState = WindowState.Maximized; // maximized on the screen it was put on
+    }
+
+    private void SavePlacement()
+    {
+        var s = _vm.Settings;
+        var bounds = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+        if (!bounds.IsEmpty)
+        {
+            s.AxesWindowLeft = bounds.Left;
+            s.AxesWindowTop = bounds.Top;
+            s.AxesWindowWidth = bounds.Width;
+            s.AxesWindowHeight = bounds.Height;
+        }
+        s.AxesWindowMaximized = WindowState == WindowState.Maximized;
+        s.Save();
     }
 
     /// <summary>The cards are rebuilt after a change of the graphs or curves (once, after the current event).</summary>

@@ -11,6 +11,9 @@ namespace CsvAnalyser.App;
 
 public partial class MainWindow : FluentWindow
 {
+    /// <summary>The graphs window while it is open (not modal).</summary>
+    private AxesWindow? _axesWindow;
+
     private readonly MainViewModel _viewModel;
     private readonly PlotController _plotController;
 
@@ -45,7 +48,20 @@ public partial class MainWindow : FluentWindow
                 Controls.UiScaling.SetScale(viewModel.UiScale);
         };
         viewModel.EditAxesRequested += (_, graph) =>
-            new AxesWindow(viewModel, graph) { Owner = this }.ShowDialog();
+        {
+            // Not modal (it can sit beside the graphs, on a second screen), and only one at a time.
+            if (_axesWindow is { } open)
+            {
+                if (open.WindowState == WindowState.Minimized)
+                    open.WindowState = WindowState.Normal;
+                open.Activate();
+                open.ShowGraph(graph);
+                return;
+            }
+            _axesWindow = new AxesWindow(viewModel, graph) { Owner = this };
+            _axesWindow.Closed += (_, _) => _axesWindow = null;
+            _axesWindow.Show();
+        };
         viewModel.PlotChanged += (_, change) =>
         {
             if (change == PlotChange.Theme)
@@ -77,6 +93,7 @@ public partial class MainWindow : FluentWindow
                 e.Cancel = true;
                 return;
             }
+            _axesWindow?.Close(); // first: its empty graphs are removed and its placement saved
             viewModel.SaveSession();
             SavePlacement();
         };
