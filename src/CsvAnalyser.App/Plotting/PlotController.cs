@@ -1872,19 +1872,26 @@ public sealed partial class PlotController : IPlotView
             if (visible.Count == 0)
                 continue;
 
-            // Top to bottom: push each label below the previous one, then pull the stack back inside the data area.
+            // Top to bottom: push each label below the previous one; then bottom to top: pull back up only the labels
+            // that went past the bottom (moving the whole stack pushed a label far above out of the graph).
             visible.Sort((a, b) => a.Pixel.CompareTo(b.Pixel));
+            float top = data.Top + height / 2, bottom = data.Bottom - height / 2;
             var placed = new float[visible.Count];
             for (int i = 0; i < visible.Count; i++)
             {
-                float wanted = Math.Clamp(visible[i].Pixel, data.Top + height / 2, data.Bottom - height / 2);
+                float wanted = Math.Clamp(visible[i].Pixel, top, Math.Max(top, bottom));
                 placed[i] = i == 0 ? wanted : Math.Max(wanted, placed[i - 1] + spacing);
             }
-            float overflow = placed[^1] - (data.Bottom - height / 2);
-            if (overflow > 0)
+            placed[^1] = Math.Min(placed[^1], Math.Max(top, bottom));
+            for (int i = placed.Length - 2; i >= 0; i--)
+                placed[i] = Math.Min(placed[i], placed[i + 1] - spacing);
+            if (placed[0] < top)
             {
-                for (int i = 0; i < placed.Length; i++)
-                    placed[i] -= overflow;
+                // More labels than room: closer together, all inside the graph.
+                float step = placed.Length > 1 ? Math.Min(spacing, Math.Max(0, bottom - top) / (placed.Length - 1)) : 0;
+                placed[0] = top;
+                for (int i = 1; i < placed.Length; i++)
+                    placed[i] = Math.Max(placed[i], placed[i - 1] + step);
             }
             for (int i = 0; i < visible.Count; i++)
                 visible[i].S.Label.OffsetY = placed[i] - visible[i].Pixel;
