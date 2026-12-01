@@ -22,6 +22,9 @@ public sealed class AppSettings
 
     public double PlotFontScale { get; set; } = 1;
 
+    /// <summary>Space between stacked graphs, 0 to 1 (1 = automatic).</summary>
+    public double GraphSpacing { get; set; } = 1;
+
     public CsvAnalyser.App.ViewModels.CursorPanelPlacement CursorPanel { get; set; }
 
     /// <summary>X axis under the bottom graph only, or under every graph (with or without its title).</summary>

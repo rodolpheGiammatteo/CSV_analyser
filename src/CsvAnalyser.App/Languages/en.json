@@ -712,6 +712,8 @@
     "Graphe caché : cliquer pour l'afficher de nouveau": "Hidden graph: click to show it again",
     "{0} (caché)": "{0} (hidden)",
     "Entrée : valider — Maj+Entrée : nouvelle ligne — Échap : annuler": "Enter: confirm — Shift+Enter: new line — Esc: cancel",
-    "Entrée : nouvelle ligne": "Enter: new line"
+    "Entrée : nouvelle ligne": "Enter: new line",
+    "Espace entre les graphes": "Space between graphs",
+    "Graphes empilés : de collés à l'espace normal. Un graphe avec un titre ou des graduations X garde la place nécessaire.": "Stacked graphs: from touching to the normal space. A graph with a title or X ticks keeps the room it needs."
   }
 }

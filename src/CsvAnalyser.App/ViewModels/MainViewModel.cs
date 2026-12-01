@@ -98,6 +98,10 @@ public partial class MainViewModel : ObservableObject, IChannelHost
     [ObservableProperty]
     private double _plotFontScale;
 
+    /// <summary>Space between stacked graphs: 1 = automatic (room for the hidden X ticks), 0 = graphs almost touching.</summary>
+    [ObservableProperty]
+    private double _graphSpacing;
+
     public const double MinUiScale = 0.7, MaxUiScale = 1.5;
     public const double MinPlotFontScale = 0.6, MaxPlotFontScale = 2.0;
 
@@ -107,6 +111,7 @@ public partial class MainViewModel : ObservableObject, IChannelHost
         _selectedTheme = PlotThemes.ByName(settings.ThemeName);
         _uiScale = ClampOrDefault(settings.UiScale, MinUiScale, MaxUiScale);
         _plotFontScale = ClampOrDefault(settings.PlotFontScale, MinPlotFontScale, MaxPlotFontScale);
+        _graphSpacing = double.IsFinite(settings.GraphSpacing) ? Math.Clamp(settings.GraphSpacing, 0, 1) : 1;
         _cursorPanelPlacement = Enum.IsDefined(settings.CursorPanel) ? settings.CursorPanel : CursorPanelPlacement.Left;
         _showCursorLabels = settings.ShowCursorLabels;
         _restoreLayout = settings.RestoreLayout;
@@ -789,11 +794,19 @@ public partial class MainViewModel : ObservableObject, IChannelHost
         RaisePlotChanged(PlotChange.PlotFont);
     }
 
+    partial void OnGraphSpacingChanged(double value)
+    {
+        _settings.GraphSpacing = Math.Round(value, 2);
+        _settings.Save();
+        RaisePlotChanged(PlotChange.PlotFont);
+    }
+
     [RelayCommand]
     private void ResetDisplaySizes()
     {
         UiScale = 1;
         PlotFontScale = 1;
+        GraphSpacing = 1;
     }
 
     private static double ClampOrDefault(double value, double min, double max) =>

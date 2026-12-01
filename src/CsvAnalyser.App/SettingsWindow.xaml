@@ -191,6 +191,19 @@
                                         TickFrequency="0.1"
                                         IsSnapToTickEnabled="True"
                                         Value="{Binding PlotFontScale}" />
+
+                                <DockPanel Margin="0,14,0,0">
+                                    <TextBlock DockPanel.Dock="Right" FontFamily="Consolas" VerticalAlignment="Bottom"
+                                               Text="{Binding GraphSpacing, StringFormat={}{0:P0}}" />
+                                    <TextBlock Text="Espace entre les graphes" />
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Hint}" Text="Graphes empilés : de collés à l'espace normal. Un graphe avec un titre ou des graduations X garde la place nécessaire." />
+                                <Slider Margin="0,6,0,0"
+                                        Minimum="0"
+                                        Maximum="1"
+                                        TickFrequency="0.05"
+                                        IsSnapToTickEnabled="True"
+                                        Value="{Binding GraphSpacing}" />
                             </StackPanel>
                         </Border>
                     </StackPanel>

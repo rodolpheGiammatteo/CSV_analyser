@@ -1113,11 +1113,20 @@ public sealed partial class PlotController : IPlotView
             left[column] = Math.Max(left.GetValueOrDefault(column), layouts[i].DataRect.Left - rects[i].Left);
             right[column] = Math.Max(right.GetValueOrDefault(column), rects[i].Right - layouts[i].DataRect.Right);
         }
+        // Paramètres can reduce the space between two graphs of a column: the bottom of a graph without X ticks and the
+        // top of the next one without a title (a few pixels stay, so tick labels at the edges are not cut).
+        float spacing = (float)Math.Clamp(_vm.GraphSpacing, 0, 1);
+        float least = 4 * _scale;
         for (int i = 0; i < plots.Length; i++)
         {
             float bottom = rects[i].Bottom - layouts[i].DataRect.Bottom;
             float top = layouts[i].DataRect.Top - rects[i].Top;
-            int column = _graphs[i].Column;
+            var g = _graphs[i];
+            if (spacing < 1 && !g.IsBottom && !g.Plot.Axes.Bottom.TickLabelStyle.IsVisible)
+                bottom = Math.Min(bottom, least + (bottom - least) * spacing);
+            if (spacing < 1 && !g.IsTop && !g.Plot.Axes.Title.IsVisible)
+                top = Math.Min(top, least + (top - least) * spacing);
+            int column = g.Column;
             plots[i].Layout.Fixed(new PixelPadding(left[column], right[column], bottom, top));
         }
     }
