@@ -1,3 +1,5 @@
+🇫🇷 Français | [🇬🇧 English](README.en.md)
+
 # CSV Analyser
 
 **Un outil Windows pour explorer, mesurer et mettre en forme des fichiers de mesures CSV, même très gros, sans écrire une ligne de code.**
@@ -20,6 +22,7 @@ Je suis assez content de cette première version. J'espère qu'elle pourra aider
 - Des fichiers de **plusieurs centaines de Mo** (environ 1 s pour 400 Mo) avec une centaine de colonnes.
 - Détection automatique du séparateur (`;` `,` tabulation `|`), de la virgule ou du point décimal, de l'encodage, d'un éventuel en-tête de fichier, d'une ligne d'unités ou d'unités entre crochets (`Vitesse [tr/min]`).
 - Les colonnes de date ou d'horodatage deviennent un axe de temps en secondes, la date absolue reste affichée sous le curseur.
+- Un assistant d'import pour les fichiers que la détection automatique lit mal.
 - Glisser-déposer d'un fichier sur la fenêtre, liste des fichiers récents.
 
 ### Mettre en page sans effort
@@ -42,7 +45,7 @@ Je suis assez content de cette première version. J'espère qu'elle pourra aider
 <img src="docs/images/formule.png" alt="Éditeur de formule" width="310" align="right">
 
 - **Formules** entre courbes : `[Couple] * [Vitesse] * 2 * pi / 60`, fonctions mathématiques, comparaisons, conditions `if(…)`.
-- **Filtres** : moyenne glissante, passe-bas et passe-haut (avec option sans déphasage), dérivée, intégrale.
+- **Filtres** : moyenne glissante, passe-bas et passe-haut (avec option sans déphasage), dérivée, intégrale — par rapport au temps dans l'unité voulue, au n° de ligne ou à une autre courbe.
 - Une courbe calculée se comporte comme une colonne du fichier : elle peut être tracée, mesurée, exportée, servir dans une autre formule, ou même devenir l'axe X (par exemple `t / 60` pour un temps en minutes).
 
 <br clear="right">
@@ -60,12 +63,14 @@ Je suis assez content de cette première version. J'espère qu'elle pourra aider
 - La mise en page de chaque fichier est retrouvée automatiquement à sa réouverture.
 - **Projets** (`.json`) : le fichier CSV et toute sa mise en page, à rouvrir d'un double-clic.
 - **Configurations réutilisables** : la même mise en page appliquée à un autre enregistrement qui a les mêmes colonnes.
+- **Comparer des fichiers** sur les mêmes graphes, ou ouvrir des fichiers **bout à bout** (un enregistrement arrêté puis repris).
 - **Export CSV** de tout ou partie des données (zone visible, entre les curseurs), courbes calculées comprises.
 
 ### Et aussi
 - Interface en français ou en anglais.
 - Taille de l'interface et du texte des graphes réglables (pratique sur grand écran ou en présentation).
 - Zoom à la molette, au rectangle, par axe ; clic sur une borne d'axe pour la saisir au clavier.
+- Raccourcis clavier personnalisables.
 
 ## Installation
 
@@ -84,7 +89,7 @@ Le dossier [`exemples`](exemples) contient un enregistrement fictif d'un banc d'
 | `Calculs banc moteur.json` | Courbes calculées en deux colonnes : puissances, rendement, énergie, niveau vibratoire |
 | `Vibration banc moteur.json` | Zoom avec marqueurs ; ouvrir *Calculs → Spectre (FFT)* pour voir les harmoniques |
 
-Ouvrir le projet avec le bouton *Ouvrir…* ou en le glissant sur la fenêtre ; le CSV est retrouvé à côté de lui.
+Ouvrir le projet avec le bouton *Fichier* ou en le glissant sur la fenêtre ; le CSV est retrouvé à côté de lui.
 
 ## Compiler depuis les sources
 
