@@ -204,8 +204,11 @@ public partial class SearchPicker : UserControl
     private void OnListClick(object sender, MouseButtonEventArgs e)
     {
         var element = e.OriginalSource as DependencyObject;
+        // A click on the text itself comes from a Run, which is not a Visual: go up its logical tree to the TextBlock.
         while (element is not null and not ListBoxItem)
-            element = System.Windows.Media.VisualTreeHelper.GetParent(element);
+            element = element is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                ? System.Windows.Media.VisualTreeHelper.GetParent(element)
+                : LogicalTreeHelper.GetParent(element);
         if (element is ListBoxItem item)
             Pick(item.DataContext);
     }
