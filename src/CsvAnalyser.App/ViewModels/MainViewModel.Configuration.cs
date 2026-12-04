@@ -90,6 +90,7 @@ public partial class MainViewModel
                 Offset = s.Offset != 0 ? s.Offset : null,
                 XColumn = s.XColumn != DataSource.AutoX ? s.XColumn : null,
                 Import = s.ImportSettings,
+                Appended = s.Dataset.IsConcatenated ? s.Dataset.SourceFiles.Skip(1).ToList() : null,
             }).ToList();
         if (IsMeasuring || MeasureA is not null || IsMeasuringY)
         {
@@ -328,7 +329,9 @@ public partial class MainViewModel
                 notFound.Add(Path.GetFileName(file.Path));
                 continue;
             }
-            await AddCompareFileAsync(file.Path, file.Offset ?? 0, resetHistory: false, file.Import);
+            var appended = (file.Appended ?? []).Where(File.Exists).ToList();
+            notFound.AddRange((file.Appended ?? []).Where(f => !File.Exists(f)).Select(Path.GetFileName)!);
+            await AddCompareFileAsync(file.Path, file.Offset ?? 0, resetHistory: false, file.Import, appended);
         }
         if (notFound.Count > 0)
             MessageBox.Show(L.F("Fichiers ajoutés introuvables (déplacés ou renommés ?) :\n{0}", string.Join("\n", notFound)),

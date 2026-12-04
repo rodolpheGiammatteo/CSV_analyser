@@ -741,6 +741,10 @@
     "Tous les fichiers, sur les lignes de « {0} »": "All files, on the rows of \"{0}\"",
     "{0} seul": "{0} only",
     "Les courbes des autres fichiers sont lues à l'heure de chaque ligne (interpolées, vides hors de leur plage) ; « — fichier » suit leur nom.": "The curves of the other files are read at the time of each row (interpolated, empty outside their range); \"— file\" follows their name.",
-    "Les lignes et les colonnes de ce fichier seulement, avec ses courbes calculées.": "The rows and columns of this file only, with its computed curves."
+    "Les lignes et les colonnes de ce fichier seulement, avec ses courbes calculées.": "The rows and columns of this file only, with its computed curves.",
+    "Ajouter à la suite de « {0} »": "Append to \"{0}\"",
+    "Ajouter à la suite d'un fichier": "Append to a file",
+    "Ces fichiers sont déjà ouverts.": "These files are already open.",
+    "{0} : {1} fichiers bout à bout ({2:N0} lignes).": "{0}: {1} files end to end ({2:N0} rows)."
   }
 }

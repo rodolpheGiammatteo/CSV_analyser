@@ -107,15 +107,21 @@ public partial class MainViewModel
 
     private bool CanAddCompareFile() => Dataset is not null && !IsLoading;
 
+    /// <summary>That file is already loaded: opened, added, or put end to end with one of them.</summary>
+    private bool IsOpen(string path) =>
+        Sources.SelectMany(s => s.Dataset.SourceFiles).Any(f => string.Equals(Path.GetFullPath(f), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase));
+
     /// <summary>
     /// Loads a CSV file and adds it beside the opened one (another recording, or other measurements of the same test:
     /// power, temperatures…), each on its own X. Not an undo step: the history restarts.
     /// </summary>
-    public async Task<bool> AddCompareFileAsync(string path, double offset = 0, bool resetHistory = true, ImportSettings? import = null)
+    /// <param name="appended">Files put end to end after it (the same recording, in several files).</param>
+    public async Task<bool> AddCompareFileAsync(string path, double offset = 0, bool resetHistory = true, ImportSettings? import = null,
+        IReadOnlyList<string>? appended = null)
     {
         if (Dataset is null || IsLoading)
             return false;
-        if (Sources.Any(s => string.Equals(s.FilePath, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)))
+        if (IsOpen(path))
         {
             StatusText = L.F("{0} est déjà ouvert.", Path.GetFileName(path));
             return false;
@@ -128,6 +134,17 @@ public partial class MainViewModel
         {
             var importSettings = import ?? ImportSettingsFor(path); // the assistant's settings, else its profile
             var dataset = await Task.Run(() => CsvImporter.Load(path, progress, settings: importSettings));
+            if (appended is { Count: > 0 })
+            {
+                var parts = new List<Dataset> { dataset };
+                foreach (var next in appended)
+                {
+                    StatusText = L.F("Chargement de {0}…", Path.GetFileName(next));
+                    var settings = ImportSettingsFor(next);
+                    parts.Add(await Task.Run(() => CsvImporter.Load(next, progress, settings: settings)));
+                }
+                dataset = DatasetConcat.Concatenate(DatasetConcat.OrderByStart(parts));
+            }
             // Both files dated: the compared one sits at its real time on the time axis.
             double timeShift = PrimarySource?.Dataset.Time?.Origin is { } p && dataset.Time?.Origin is { } o ? (o - p).TotalSeconds : 0;
             var source = new DataSource(dataset, Sources.Count, OnSourceOffsetChanged) { TimeShift = timeShift, ImportSettings = import };

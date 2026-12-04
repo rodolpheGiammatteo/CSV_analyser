@@ -290,6 +290,9 @@ public sealed class ComparedFileConfig
 
     /// <summary>How it was read when not automatically (import assistant); null = profile or automatic.</summary>
     public CsvAnalyser.Core.Import.ImportSettings? Import { get; set; }
+
+    /// <summary>Files put end to end after <see cref="Path"/> (one recording in several files); null = none.</summary>
+    public List<string>? Appended { get; set; }
 }
 
 public sealed class CurveConfig

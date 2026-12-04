@@ -282,11 +282,31 @@ public partial class MainWindow : FluentWindow
         if (hasData)
         {
             menu.Items.Add(new Separator());
-            menu.Items.Add(Item("Ajouter à la suite du fichier ouvert…", SymbolRegular.DocumentArrowRight24, vm.AppendFilesCommand, "file.append",
-                "Un enregistrement arrêté puis repris : les fichiers sont mis bout à bout, dans l'ordre de leur date de début"));
+            if (vm.Sources.Count > 1)
+            {
+                // Several files: choose the one the new files follow.
+                var append = new System.Windows.Controls.MenuItem
+                {
+                    Header = L.T("Ajouter à la suite d'un fichier"),
+                    Icon = new SymbolIcon(SymbolRegular.DocumentArrowRight24),
+                    ToolTip = L.T("Un enregistrement arrêté puis repris : les fichiers sont mis bout à bout, dans l'ordre de leur date de début"),
+                };
+                foreach (var source in vm.Sources)
+                    append.Items.Add(new System.Windows.Controls.MenuItem
+                    {
+                        Header = System.IO.Path.GetFileName(source.FilePath).Replace("_", "__") + "…", // "_" would be an access key
+                        ToolTip = string.Join("\n", source.Dataset.SourceFiles),
+                        Command = vm.AppendFilesCommand,
+                        CommandParameter = source,
+                    });
+                menu.Items.Add(append);
+            }
+            else
+                menu.Items.Add(Item("Ajouter à la suite du fichier ouvert…", SymbolRegular.DocumentArrowRight24, vm.AppendFilesCommand, "file.append",
+                    "Un enregistrement arrêté puis repris : les fichiers sont mis bout à bout, dans l'ordre de leur date de début"));
             menu.Items.Add(Item("Ajouter d'autres fichiers…", SymbolRegular.DocumentAdd24, vm.AddCompareFileCommand, "file.compare",
                 "Un ou plusieurs fichiers tracés avec celui ouvert, chacun sur son propre axe X, recalable : un autre enregistrement à comparer, ou d'autres mesures du même essai (puissance, températures…)"));
-            var importable = vm.Sources.Where(s => !s.IsPrimary || vm.Dataset is { IsConcatenated: false }).ToList();
+            var importable = vm.Sources.Where(s => !s.Dataset.IsConcatenated).ToList();
             if (vm.Sources.Count > 1 && importable.Count > 0)
             {
                 // Several files: choose the one to read again.

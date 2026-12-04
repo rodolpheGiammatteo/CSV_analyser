@@ -80,7 +80,7 @@ public partial class MainViewModel
         if (Dataset is not { } ds || IsLoading)
             return;
         source ??= PrimarySource;
-        if (source is null || (source.IsPrimary && ds.IsConcatenated))
+        if (source is null || source.Dataset.IsConcatenated)
             return;
         var initial = source.IsPrimary ? _importSettings : source.ImportSettings;
         if (AskImportSettings(source.FilePath, initial, null) is not { } settings)

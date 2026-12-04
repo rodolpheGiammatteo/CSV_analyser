@@ -89,55 +89,80 @@ public partial class MainViewModel
             await AddCompareFileAsync(file);
     }
 
+    /// <param name="target">The file the new ones follow (null = the opened file).</param>
     [RelayCommand(CanExecute = nameof(CanAddCompareFile))]
-    private async Task AppendFilesAsync()
+    private async Task AppendFilesAsync(DataSource? target)
     {
-        if (AskCsvFiles(L.T("Ajouter à la suite du fichier ouvert")) is { } files)
-            await AppendFilesAsync(files);
+        string title = target is null or { IsPrimary: true }
+            ? L.T("Ajouter à la suite du fichier ouvert")
+            : L.F("Ajouter à la suite de « {0} »", target.Name);
+        if (AskCsvFiles(title) is { } files)
+            await AppendFilesAsync(files, target);
     }
 
     /// <summary>
-    /// Puts more files end to end with the open one(s), keeping the layout: curves, graphs, compared files and
-    /// annotations (moved with their samples when a new file comes first). The undo history restarts.
+    /// Puts more files end to end with the opened file, or with an added one (<paramref name="target"/>), keeping the
+    /// layout: curves, graphs, other files and annotations (moved with their samples when a new file comes first).
+    /// Everything is read again. The undo history restarts.
     /// </summary>
-    public async Task AppendFilesAsync(IReadOnlyList<string> files)
+    public async Task AppendFilesAsync(IReadOnlyList<string> files, DataSource? target = null)
     {
         if (Dataset is not { } old || IsLoading)
             return;
-        var known = old.SourceFiles.Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var added = files.Where(f => !known.Contains(Path.GetFullPath(f))).ToList();
-        if (added.Count == 0)
+        target ??= PrimarySource;
+        if (target is null || !Sources.Contains(target))
             return;
+        var added = files.Where(f => !IsOpen(f)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (added.Count == 0)
+        {
+            StatusText = L.T("Ces fichiers sont déjà ouverts.");
+            return;
+        }
 
         var config = CaptureConfiguration();
-        var oldParts = Parts(old);
-        if (!await LoadCsvAsync(old.SourceFiles.Concat(added).ToList(), restoreSession: false) || Dataset is not { } merged)
+        int index = target.Index;
+        var oldParts = Parts(target.Dataset);
+        if (index > 0)
+        {
+            // An added file: noted in its entry, then everything is read again.
+            var entry = config.Files![index - 1];
+            entry.Appended = [.. entry.Appended ?? [], .. added];
+            if (!await LoadCsvAsync(old.SourceFiles, restoreSession: false, forced: config.Import) || Dataset is null)
+                return;
+        }
+        else if (!await LoadCsvAsync(old.SourceFiles.Concat(added).ToList(), restoreSession: false) || Dataset is null)
             return;
-
-        // Annotations are anchored to rows: follow their samples into the new order of the files.
-        var newStarts = Parts(merged).ToDictionary(p => Path.GetFullPath(p.File), p => p.Start, StringComparer.OrdinalIgnoreCase);
-        int MapRow(int row)
-        {
-            foreach (var (file, start, length) in oldParts)
-            {
-                if (row >= start && row < start + length && newStarts.TryGetValue(Path.GetFullPath(file), out int now))
-                    return now + row - start;
-            }
-            return row;
-        }
-        foreach (var a in config.Annotations ?? [])
-        {
-            if (a.CurveFile is > 0)
-                continue; // a note on a compared file counts that file's rows
-            a.Row = MapRow(a.Row);
-            if (a.EndRow is { } end)
-                a.EndRow = MapRow(end);
-        }
-
         await LoadConfigFilesAsync(config);
+
+        // Annotations are anchored to rows (notes on an added file to its rows): follow their samples into the new
+        // order of the files.
+        if (index < Sources.Count && Sources[index].Dataset is { } merged)
+        {
+            var newStarts = Parts(merged).ToDictionary(p => Path.GetFullPath(p.File), p => p.Start, StringComparer.OrdinalIgnoreCase);
+            int MapRow(int row)
+            {
+                foreach (var (file, start, length) in oldParts)
+                {
+                    if (row >= start && row < start + length && newStarts.TryGetValue(Path.GetFullPath(file), out int now))
+                        return now + row - start;
+                }
+                return row;
+            }
+            foreach (var a in config.Annotations ?? [])
+            {
+                if ((a.CurveFile ?? 0) != index)
+                    continue;
+                a.Row = MapRow(a.Row);
+                if (a.EndRow is { } end)
+                    a.EndRow = MapRow(end);
+            }
+        }
+
         ApplyConfiguration(config, restoreView: true);
         ResetHistory();
-        StatusText = BuildStatus(merged);
+        StatusText = index == 0 || index >= Sources.Count
+            ? BuildStatus(Dataset!)
+            : L.F("{0} : {1} fichiers bout à bout ({2:N0} lignes).", Sources[index].Name, Sources[index].Dataset.SourceFiles.Count, Sources[index].Dataset.RowCount);
     }
 
     /// <summary>Each file of a dataset with its first row and its number of rows.</summary>
