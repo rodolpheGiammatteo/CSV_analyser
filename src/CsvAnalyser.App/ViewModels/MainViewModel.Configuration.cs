@@ -89,6 +89,7 @@ public partial class MainViewModel
                 Path = s.FilePath,
                 Offset = s.Offset != 0 ? s.Offset : null,
                 XColumn = s.XColumn != DataSource.AutoX ? s.XColumn : null,
+                Import = s.ImportSettings,
             }).ToList();
         if (IsMeasuring || MeasureA is not null || IsMeasuringY)
         {
@@ -324,11 +325,11 @@ public partial class MainViewModel
                 notFound.Add(Path.GetFileName(file.Path));
                 continue;
             }
-            await AddCompareFileAsync(file.Path, file.Offset ?? 0, resetHistory: false);
+            await AddCompareFileAsync(file.Path, file.Offset ?? 0, resetHistory: false, file.Import);
         }
         if (notFound.Count > 0)
-            MessageBox.Show(L.F("Fichiers à comparer introuvables (déplacés ou renommés ?) :\n{0}", string.Join("\n", notFound)),
-                L.T("Comparaison"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(L.F("Fichiers ajoutés introuvables (déplacés ou renommés ?) :\n{0}", string.Join("\n", notFound)),
+                L.T("Fichiers ajoutés"), MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     /// <summary>

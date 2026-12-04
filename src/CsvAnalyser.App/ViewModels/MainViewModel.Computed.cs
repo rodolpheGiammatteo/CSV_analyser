@@ -24,7 +24,7 @@ public partial class MainViewModel
     {
         if (source is { IsCompared: true })
         {
-            StatusText = L.T("Les courbes calculées utilisent les colonnes du fichier ouvert, pas celles des fichiers ajoutés pour comparer.");
+            StatusText = L.T("Les courbes calculées utilisent les colonnes du fichier ouvert, pas celles des fichiers ajoutés.");
             return;
         }
         if (Dataset is null)

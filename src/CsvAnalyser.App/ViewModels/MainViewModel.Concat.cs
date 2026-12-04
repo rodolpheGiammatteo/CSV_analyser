@@ -69,7 +69,7 @@ public partial class MainViewModel
     [RelayCommand(CanExecute = nameof(CanOpen))]
     private async Task OpenCompareAsync()
     {
-        if (AskCsvFiles(L.T("Ouvrir des fichiers pour les comparer")) is { } files)
+        if (AskCsvFiles(L.T("Ouvrir plusieurs fichiers ensemble")) is { } files)
             await LoadFilesToCompareAsync(files);
     }
 

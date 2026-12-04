@@ -281,6 +281,9 @@ public sealed class ComparedFileConfig
 
     /// <summary>Its column used as X ("#rows" = row number); null = automatic.</summary>
     public string? XColumn { get; set; }
+
+    /// <summary>How it was read when not automatically (import assistant); null = profile or automatic.</summary>
+    public CsvAnalyser.Core.Import.ImportSettings? Import { get; set; }
 }
 
 public sealed class CurveConfig

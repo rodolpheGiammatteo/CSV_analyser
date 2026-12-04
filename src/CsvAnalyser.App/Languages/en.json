@@ -715,6 +715,21 @@
     "Entrée : nouvelle ligne": "Enter: new line",
     "Espace entre les graphes": "Space between graphs",
     "Graphes empilés : de collés à l'espace normal. Un graphe avec un titre ou des graduations X garde la place nécessaire.": "Stacked graphs: from touching to the normal space. A graph with a title or X ticks keeps the room it needs.",
-    "Secondes et millisecondes sans zéros (663.99 = 663,099 s)": "Seconds and milliseconds without zeros (663.99 = 663.099 s)"
+    "Secondes et millisecondes sans zéros (663.99 = 663,099 s)": "Seconds and milliseconds without zeros (663.99 = 663.099 s)",
+    "Ajouter d'autres fichiers": "Add other files",
+    "Ajouter d'autres fichiers…": "Add other files…",
+    "Ouvrir plusieurs fichiers ensemble": "Open several files together",
+    "Ouvrir plusieurs fichiers ensemble…": "Open several files together…",
+    "Des enregistrements à comparer, ou des mesures différentes d'un même essai (puissance, températures…) : le premier par ordre de nom sert de référence, chacun garde son propre axe X, recalable": "Recordings to compare, or different measurements of one test (power, temperatures…): the first by name is the reference, each keeps its own X axis, which can be shifted",
+    "Un ou plusieurs fichiers tracés avec celui ouvert, chacun sur son propre axe X, recalable : un autre enregistrement à comparer, ou d'autres mesures du même essai (puissance, températures…)": "One or more files plotted with the open one, each on its own X axis, which can be shifted: another recording to compare, or other measurements of the same test (power, temperatures…)",
+    "Réglages d'import d'un fichier": "Import settings of a file",
+    "Relire un des fichiers avec d'autres réglages, en gardant la mise en page": "Read one of the files again with other settings, keeping the layout",
+    "{0} ajouté ({1:N0} lignes).": "{0} added ({1:N0} rows).",
+    "Fichiers ajoutés introuvables (déplacés ou renommés ?) :\n{0}": "Added files not found (moved or renamed?):\n{0}",
+    "Fichiers ajoutés": "Added files",
+    "Ajouter « {0} » au fichier ouvert, sur son propre axe X ?\n\nOui : l'ajouter.\nNon : l'ouvrir à la place du fichier actuel.": "Add \"{0}\" to the open file, on its own X axis?\n\nYes: add it.\nNo: open it instead of the current file.",
+    "Ajouter ces {0} fichiers au fichier ouvert, chacun sur son propre axe X ?\n\nOui : les ajouter.\nNon : ouvrir le premier à la place du fichier actuel.": "Add these {0} files to the open file, each on its own X axis?\n\nYes: add them.\nNo: open the first one instead of the current file.",
+    "Les courbes calculées utilisent les colonnes du fichier ouvert, pas celles des fichiers ajoutés.": "Computed curves use the columns of the open file, not those of the added files.",
+    "Ouvrir un CSV ou un projet, fichiers récents, plusieurs fichiers bout à bout ou ensemble, enregistrer le projet, exporter": "Open a CSV or a project, recent files, several files end to end or to compare, save the project, export"
   }
 }

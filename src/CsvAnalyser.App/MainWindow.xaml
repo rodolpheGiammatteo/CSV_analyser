@@ -92,7 +92,7 @@
                            Appearance="Primary"
                            Content="Fichier"
                            Icon="{ui:SymbolIcon FolderOpen24}"
-                           ToolTip="Ouvrir un CSV ou un projet, fichiers récents, plusieurs fichiers bout à bout ou pour les comparer, enregistrer le projet, exporter"
+                           ToolTip="Ouvrir un CSV ou un projet, fichiers récents, plusieurs fichiers bout à bout ou ensemble, enregistrer le projet, exporter"
                            Click="OnFileMenu" />
                 <StackPanel Margin="16,2,0,2" Orientation="Horizontal">
                     <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Text="Axe X" />

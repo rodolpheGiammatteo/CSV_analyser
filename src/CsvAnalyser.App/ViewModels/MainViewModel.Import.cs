@@ -70,17 +70,27 @@ public partial class MainViewModel
         }
     }
 
-    /// <summary>Reads the open file again with other settings, keeping the layout (the undo history restarts).</summary>
+    /// <summary>
+    /// Reads a file again with other settings, keeping the layout (the undo history restarts): the opened file
+    /// (null) or one of the files added beside it.
+    /// </summary>
     [RelayCommand]
-    private async Task EditImportSettingsAsync()
+    private async Task EditImportSettingsAsync(DataSource? source)
     {
-        if (Dataset is not { IsConcatenated: false } ds || IsLoading)
+        if (Dataset is not { } ds || IsLoading)
             return;
-        if (AskImportSettings(ds.FilePath, _importSettings, null) is not { } settings)
+        source ??= PrimarySource;
+        if (source is null || (source.IsPrimary && ds.IsConcatenated))
+            return;
+        var initial = source.IsPrimary ? _importSettings : source.ImportSettings;
+        if (AskImportSettings(source.FilePath, initial, null) is not { } settings)
             return;
         var config = CaptureConfiguration();
-        config.Import = settings;
-        if (!await LoadCsvAsync([ds.FilePath], restoreSession: false, forced: settings))
+        if (source.IsPrimary)
+            config.Import = settings;
+        else if (config.Files is { } files && source.Index - 1 < files.Count)
+            files[source.Index - 1].Import = settings;
+        if (!await LoadCsvAsync([ds.FilePath], restoreSession: false, forced: config.Import))
             return;
         await LoadConfigFilesAsync(config);
         var missing = ApplyConfiguration(config, restoreView: true);

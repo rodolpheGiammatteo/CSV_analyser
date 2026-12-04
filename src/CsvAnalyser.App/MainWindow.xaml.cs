@@ -277,16 +277,36 @@ public partial class MainWindow : FluentWindow
         menu.Items.Add(Item("Ouvrir un projet…", SymbolRegular.DocumentData24, vm.OpenProjectCommand, "file.openProject"));
         menu.Items.Add(Item("Ouvrir des fichiers bout à bout…", SymbolRegular.DocumentMultiple24, vm.OpenEndToEndCommand, "file.openEndToEnd",
             "Plusieurs fichiers d'un même enregistrement ouverts comme un seul, dans l'ordre de leur date de début"));
-        menu.Items.Add(Item("Ouvrir des fichiers pour les comparer…", SymbolRegular.DocumentCopy24, vm.OpenCompareCommand, "file.openCompare",
-            "Le premier fichier (par ordre de nom) sert de référence ; les autres sont tracés sur leur propre axe X, recalable"));
+        menu.Items.Add(Item("Ouvrir plusieurs fichiers ensemble…", SymbolRegular.DocumentCopy24, vm.OpenCompareCommand, "file.openCompare",
+            "Des enregistrements à comparer, ou des mesures différentes d'un même essai (puissance, températures…) : le premier par ordre de nom sert de référence, chacun garde son propre axe X, recalable"));
         if (hasData)
         {
             menu.Items.Add(new Separator());
             menu.Items.Add(Item("Ajouter à la suite du fichier ouvert…", SymbolRegular.DocumentArrowRight24, vm.AppendFilesCommand, "file.append",
                 "Un enregistrement arrêté puis repris : les fichiers sont mis bout à bout, dans l'ordre de leur date de début"));
-            menu.Items.Add(Item("Ajouter un fichier pour comparer…", SymbolRegular.DocumentAdd24, vm.AddCompareFileCommand, "file.compare",
-                "Un autre enregistrement tracé sur son propre axe X, recalable, pour le comparer au fichier ouvert"));
-            if (vm.Dataset is { IsConcatenated: false })
+            menu.Items.Add(Item("Ajouter d'autres fichiers…", SymbolRegular.DocumentAdd24, vm.AddCompareFileCommand, "file.compare",
+                "Un ou plusieurs fichiers tracés avec celui ouvert, chacun sur son propre axe X, recalable : un autre enregistrement à comparer, ou d'autres mesures du même essai (puissance, températures…)"));
+            var importable = vm.Sources.Where(s => !s.IsPrimary || vm.Dataset is { IsConcatenated: false }).ToList();
+            if (vm.Sources.Count > 1 && importable.Count > 0)
+            {
+                // Several files: choose the one to read again.
+                var import = new System.Windows.Controls.MenuItem
+                {
+                    Header = L.T("Réglages d'import d'un fichier"),
+                    Icon = new SymbolIcon(SymbolRegular.TableSettings24),
+                    ToolTip = L.T("Relire un des fichiers avec d'autres réglages, en gardant la mise en page"),
+                };
+                foreach (var source in importable)
+                    import.Items.Add(new System.Windows.Controls.MenuItem
+                    {
+                        Header = System.IO.Path.GetFileName(source.FilePath).Replace("_", "__") + "…", // "_" would be an access key
+                        ToolTip = source.FilePath,
+                        Command = vm.EditImportSettingsCommand,
+                        CommandParameter = source,
+                    });
+                menu.Items.Add(import);
+            }
+            else if (importable.Count > 0)
                 menu.Items.Add(Item("Réglages d'import du fichier ouvert…", SymbolRegular.TableSettings24, vm.EditImportSettingsCommand, "file.importSettings",
                     "Relire le fichier ouvert avec d'autres réglages, en gardant la mise en page"));
             menu.Items.Add(new Separator());
@@ -673,8 +693,8 @@ public partial class MainWindow : FluentWindow
         {
             var answer = System.Windows.MessageBox.Show(this,
                 csvs.Count == 1
-                    ? L.F("Ajouter « {0} » pour le comparer au fichier ouvert ?\n\nOui : l'ajouter pour comparer.\nNon : l'ouvrir à la place du fichier actuel.", System.IO.Path.GetFileName(csvs[0]))
-                    : L.F("Ajouter ces {0} fichiers pour les comparer au fichier ouvert ?\n\nOui : les ajouter pour comparer.\nNon : ouvrir le premier à la place du fichier actuel.", csvs.Count),
+                    ? L.F("Ajouter « {0} » au fichier ouvert, sur son propre axe X ?\n\nOui : l'ajouter.\nNon : l'ouvrir à la place du fichier actuel.", System.IO.Path.GetFileName(csvs[0]))
+                    : L.F("Ajouter ces {0} fichiers au fichier ouvert, chacun sur son propre axe X ?\n\nOui : les ajouter.\nNon : ouvrir le premier à la place du fichier actuel.", csvs.Count),
                 L.T("Fichier déposé"), System.Windows.MessageBoxButton.YesNoCancel, System.Windows.MessageBoxImage.Question);
             if (answer == System.Windows.MessageBoxResult.Cancel)
                 return;

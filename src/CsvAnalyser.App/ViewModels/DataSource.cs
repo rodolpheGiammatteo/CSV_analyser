@@ -32,6 +32,9 @@ public sealed partial class DataSource : ObservableObject
 
     public string FilePath => Dataset.FilePath;
 
+    /// <summary>How an added file was read when not automatically (import assistant); kept in projects and sessions.</summary>
+    public CsvAnalyser.Core.Import.ImportSettings? ImportSettings { get; init; }
+
     public string Name => Path.GetFileNameWithoutExtension(Dataset.FilePath);
 
     /// <summary>Several files are loaded: the curves show their file name.</summary>

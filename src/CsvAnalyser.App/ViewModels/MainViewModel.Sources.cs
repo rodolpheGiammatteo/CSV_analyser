@@ -12,7 +12,7 @@ namespace CsvAnalyser.App.ViewModels;
 
 /// <summary>
 /// Several CSV files compared: the opened file is the first <see cref="DataSource"/>; files added with
-/// "Ajouter un fichier pour comparer" follow, each drawn on its own X shifted by its offset. With a single file
+/// "Ajouter d'autres fichiers" follow, each drawn on its own X shifted by its offset. With a single file
 /// nothing of this is visible (no group in the curve list, no file name after the curves).
 /// </summary>
 public partial class MainViewModel
@@ -93,7 +93,7 @@ public partial class MainViewModel
     {
         var dialog = new OpenFileDialog
         {
-            Title = L.T("Ajouter un fichier pour comparer"),
+            Title = L.T("Ajouter d'autres fichiers"),
             Filter = L.T("Fichiers CSV (*.csv;*.txt)|*.csv;*.txt|Tous les fichiers (*.*)|*.*"),
             Multiselect = true,
         };
@@ -107,8 +107,11 @@ public partial class MainViewModel
 
     private bool CanAddCompareFile() => Dataset is not null && !IsLoading;
 
-    /// <summary>Loads a CSV file and adds it to compare with the opened one. Not an undo step: the history restarts.</summary>
-    public async Task<bool> AddCompareFileAsync(string path, double offset = 0, bool resetHistory = true)
+    /// <summary>
+    /// Loads a CSV file and adds it beside the opened one (another recording, or other measurements of the same test:
+    /// power, temperatures…), each on its own X. Not an undo step: the history restarts.
+    /// </summary>
+    public async Task<bool> AddCompareFileAsync(string path, double offset = 0, bool resetHistory = true, ImportSettings? import = null)
     {
         if (Dataset is null || IsLoading)
             return false;
@@ -123,11 +126,11 @@ public partial class MainViewModel
         var progress = new Progress<double>(p => LoadProgress = p * 100);
         try
         {
-            var importSettings = ImportSettingsFor(path); // its kind of file may have a profile
+            var importSettings = import ?? ImportSettingsFor(path); // the assistant's settings, else its profile
             var dataset = await Task.Run(() => CsvImporter.Load(path, progress, settings: importSettings));
             // Both files dated: the compared one sits at its real time on the time axis.
             double timeShift = PrimarySource?.Dataset.Time?.Origin is { } p && dataset.Time?.Origin is { } o ? (o - p).TotalSeconds : 0;
-            var source = new DataSource(dataset, Sources.Count, OnSourceOffsetChanged) { TimeShift = timeShift };
+            var source = new DataSource(dataset, Sources.Count, OnSourceOffsetChanged) { TimeShift = timeShift, ImportSettings = import };
             source.SetOffsetSilently(offset);
             Sources.Add(source);
             var added = dataset.Channels.Select(channel => new ChannelItemViewModel(channel, this) { Source = source }).ToList();
@@ -137,7 +140,7 @@ public partial class MainViewModel
             UpdateSourceDisplay();
             if (resetHistory)
                 ResetHistory();
-            StatusText = L.F("{0} ajouté pour comparer ({1:N0} lignes).", Path.GetFileName(path), dataset.RowCount);
+            StatusText = L.F("{0} ajouté ({1:N0} lignes).", Path.GetFileName(path), dataset.RowCount);
             _settings.LastDirectory = Path.GetDirectoryName(path);
             _settings.Save();
             return true;
