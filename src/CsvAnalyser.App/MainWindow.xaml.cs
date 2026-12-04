@@ -304,6 +304,31 @@ public partial class MainWindow : FluentWindow
             else
                 menu.Items.Add(Item("Ajouter à la suite du fichier ouvert…", SymbolRegular.DocumentArrowRight24, vm.AppendFilesCommand, "file.append",
                     "Un enregistrement arrêté puis repris : les fichiers sont mis bout à bout, dans l'ordre de leur date de début"));
+            var chains = vm.Sources.Where(s => s.Dataset.IsConcatenated).ToList();
+            if (chains.Count > 0)
+            {
+                // Files put end to end: one of them can leave (the last one of a file stays).
+                var remove = new System.Windows.Controls.MenuItem
+                {
+                    Header = L.T("Retirer un fichier de la suite"),
+                    Icon = new SymbolIcon(SymbolRegular.DocumentDismiss24),
+                    ToolTip = L.T("Les autres fichiers sont relus, la mise en page est gardée ; les annotations du fichier retiré sont supprimées"),
+                };
+                foreach (var chain in chains)
+                {
+                    if (remove.Items.Count > 0)
+                        remove.Items.Add(new Separator());
+                    foreach (var file in chain.Dataset.SourceFiles)
+                        remove.Items.Add(new System.Windows.Controls.MenuItem
+                        {
+                            Header = System.IO.Path.GetFileName(file).Replace("_", "__"), // "_" would be an access key
+                            ToolTip = file,
+                            Command = vm.RemoveFromChainCommand,
+                            CommandParameter = new MainViewModel.ChainPart(chain, file),
+                        });
+                }
+                menu.Items.Add(remove);
+            }
             menu.Items.Add(Item("Ajouter d'autres fichiers…", SymbolRegular.DocumentAdd24, vm.AddCompareFileCommand, "file.compare",
                 "Un ou plusieurs fichiers tracés avec celui ouvert, chacun sur son propre axe X, recalable : un autre enregistrement à comparer, ou d'autres mesures du même essai (puissance, températures…)"));
             var importable = vm.Sources.Where(s => !s.Dataset.IsConcatenated).ToList();

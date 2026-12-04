@@ -745,6 +745,9 @@
     "Ajouter à la suite de « {0} »": "Append to \"{0}\"",
     "Ajouter à la suite d'un fichier": "Append to a file",
     "Ces fichiers sont déjà ouverts.": "These files are already open.",
-    "{0} : {1} fichiers bout à bout ({2:N0} lignes).": "{0}: {1} files end to end ({2:N0} rows)."
+    "{0} : {1} fichiers bout à bout ({2:N0} lignes).": "{0}: {1} files end to end ({2:N0} rows).",
+    "Retirer un fichier de la suite": "Remove a file from the sequence",
+    "Les autres fichiers sont relus, la mise en page est gardée ; les annotations du fichier retiré sont supprimées": "The other files are read again and the layout is kept; the annotations of the removed file are deleted",
+    "{0} retiré de la suite.": "{0} removed from the sequence."
   }
 }

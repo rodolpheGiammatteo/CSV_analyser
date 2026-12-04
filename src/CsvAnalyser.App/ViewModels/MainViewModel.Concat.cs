@@ -133,36 +133,86 @@ public partial class MainViewModel
         else if (!await LoadCsvAsync(old.SourceFiles.Concat(added).ToList(), restoreSession: false) || Dataset is null)
             return;
         await LoadConfigFilesAsync(config);
-
-        // Annotations are anchored to rows (notes on an added file to its rows): follow their samples into the new
-        // order of the files.
-        if (index < Sources.Count && Sources[index].Dataset is { } merged)
-        {
-            var newStarts = Parts(merged).ToDictionary(p => Path.GetFullPath(p.File), p => p.Start, StringComparer.OrdinalIgnoreCase);
-            int MapRow(int row)
-            {
-                foreach (var (file, start, length) in oldParts)
-                {
-                    if (row >= start && row < start + length && newStarts.TryGetValue(Path.GetFullPath(file), out int now))
-                        return now + row - start;
-                }
-                return row;
-            }
-            foreach (var a in config.Annotations ?? [])
-            {
-                if ((a.CurveFile ?? 0) != index)
-                    continue;
-                a.Row = MapRow(a.Row);
-                if (a.EndRow is { } end)
-                    a.EndRow = MapRow(end);
-            }
-        }
-
+        if (index < Sources.Count)
+            MoveAnnotations(config, index, oldParts, Sources[index].Dataset);
         ApplyConfiguration(config, restoreView: true);
         ResetHistory();
         StatusText = index == 0 || index >= Sources.Count
             ? BuildStatus(Dataset!)
             : L.F("{0} : {1} fichiers bout à bout ({2:N0} lignes).", Sources[index].Name, Sources[index].Dataset.SourceFiles.Count, Sources[index].Dataset.RowCount);
+    }
+
+    /// <summary>One file of the files put end to end in <see cref="Source"/> (a menu entry of the Fichier button).</summary>
+    public sealed record ChainPart(DataSource Source, string File);
+
+    /// <summary>
+    /// Takes one file out of the files put end to end (the opened file or an added one), keeping the layout. Its
+    /// annotations go, those of the following files stay on their samples. The last file cannot be removed.
+    /// Everything is read again; the undo history restarts.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanAddCompareFile))]
+    private async Task RemoveFromChainAsync(ChainPart? part)
+    {
+        if (part is null || Dataset is not { } old || IsLoading || !Sources.Contains(part.Source))
+            return;
+        var source = part.Source;
+        var remaining = source.Dataset.SourceFiles
+            .Where(f => !string.Equals(Path.GetFullPath(f), Path.GetFullPath(part.File), StringComparison.OrdinalIgnoreCase)).ToList();
+        if (remaining.Count == 0 || remaining.Count == source.Dataset.SourceFiles.Count)
+            return;
+
+        var config = CaptureConfiguration();
+        int index = source.Index;
+        var oldParts = Parts(source.Dataset);
+        if (index > 0)
+        {
+            var entry = config.Files![index - 1];
+            entry.Path = remaining[0];
+            entry.Appended = remaining.Count > 1 ? remaining.Skip(1).ToList() : null;
+            if (!await LoadCsvAsync(old.SourceFiles, restoreSession: false, forced: config.Import) || Dataset is null)
+                return;
+        }
+        else if (!await LoadCsvAsync(remaining, restoreSession: false) || Dataset is null)
+            return;
+        await LoadConfigFilesAsync(config);
+        if (index < Sources.Count)
+            MoveAnnotations(config, index, oldParts, Sources[index].Dataset);
+        ApplyConfiguration(config, restoreView: true);
+        ResetHistory();
+        StatusText = L.F("{0} retiré de la suite.", Path.GetFileName(part.File));
+    }
+
+    /// <summary>
+    /// Annotations are anchored to rows (notes on an added file to its rows): those of file <paramref name="index"/>
+    /// follow their samples into its new parts; one on a file that left is dropped.
+    /// </summary>
+    private static void MoveAnnotations(ViewConfiguration config, int index, List<(string File, int Start, int Length)> oldParts, Dataset now)
+    {
+        if (config.Annotations is not { } annotations)
+            return;
+        var newStarts = Parts(now).ToDictionary(p => Path.GetFullPath(p.File), p => p.Start, StringComparer.OrdinalIgnoreCase);
+        int? MapRow(int row)
+        {
+            foreach (var (file, start, length) in oldParts)
+            {
+                if (row >= start && row < start + length)
+                    return newStarts.TryGetValue(Path.GetFullPath(file), out int at) ? at + row - start : null;
+            }
+            return row; // the empty row between two files
+        }
+        foreach (var a in annotations.ToList())
+        {
+            if ((a.CurveFile ?? 0) != index)
+                continue;
+            if (MapRow(a.Row) is not { } row || (a.EndRow is { } end && MapRow(end) is null))
+            {
+                annotations.Remove(a);
+                continue;
+            }
+            a.Row = row;
+            if (a.EndRow is { } e)
+                a.EndRow = MapRow(e);
+        }
     }
 
     /// <summary>Each file of a dataset with its first row and its number of rows.</summary>
