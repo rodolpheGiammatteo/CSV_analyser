@@ -126,7 +126,9 @@ public static partial class CsvFormatDetector
 
         var unpadded = new bool[fieldCount];
         for (int c = 0; c < fieldCount; c++)
-            unpadded[c] = kinds[c] == ColumnKind.Numeric && settings?.Column(c) is not { Type: not ColumnType.Auto }
+            // Also when the assistant says number or Unix seconds: the type is right, only the digits are short.
+            unpadded[c] = kinds[c] == ColumnKind.Numeric
+                && settings?.Column(c) is not { Type: not (ColumnType.Auto or ColumnType.Number or ColumnType.EpochSeconds) }
                 && LooksLikeUnpaddedMilliseconds(samples[c], columnDecimals[c]);
 
         var displayNames = new string[fieldCount];
