@@ -6,9 +6,10 @@ public sealed class NumberParser
 {
     private readonly NumberFormatInfo _format;
 
-    public NumberParser(char decimalSeparator)
+    public NumberParser(char decimalSeparator, bool unpaddedMilliseconds = false)
     {
         DecimalSeparator = decimalSeparator;
+        UnpaddedMilliseconds = unpaddedMilliseconds;
         _format = new NumberFormatInfo
         {
             NumberDecimalSeparator = decimalSeparator.ToString(),
@@ -20,9 +21,17 @@ public sealed class NumberParser
 
     public char DecimalSeparator { get; }
 
+    /// <summary>
+    /// Seconds then milliseconds written without their leading zeros, as some loggers do: "663.99" is 663.099 s and
+    /// "663.5" is 663.005 s (see <see cref="CsvFormat.UnpaddedMilliseconds"/>).
+    /// </summary>
+    public bool UnpaddedMilliseconds { get; }
+
     /// <summary>Also reads thousands separated by spaces ("1 234,5", including non-breaking spaces).</summary>
     public bool TryParse(ReadOnlySpan<char> text, out double value)
     {
+        if (UnpaddedMilliseconds && TryParseMilliseconds(text.Trim(), DecimalSeparator, out value))
+            return true;
         if (text.IndexOfAny('\u00A0', '\u202F') >= 0)
         {
             Span<char> buffer = text.Length <= 128 ? stackalloc char[text.Length] : new char[text.Length];
@@ -32,6 +41,24 @@ public sealed class NumberParser
             return double.TryParse(buffer, NumberStyles.Float | NumberStyles.AllowThousands, _format, out value);
         }
         return double.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, _format, out value);
+    }
+
+    /// <summary>"seconds.milliseconds" with 1 to 3 digits after the separator, read as a number of milliseconds.</summary>
+    public static bool TryParseMilliseconds(ReadOnlySpan<char> text, char separator, out double value)
+    {
+        value = double.NaN;
+        int dot = text.IndexOf(separator);
+        if (dot <= 0 || text.Length - dot - 1 is < 1 or > 3)
+            return false;
+        var fraction = text[(dot + 1)..];
+        foreach (char ch in fraction)
+            if (!char.IsAsciiDigit(ch))
+                return false;
+        if (!long.TryParse(text[..dot], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long seconds))
+            return false;
+        double ms = int.Parse(fraction, CultureInfo.InvariantCulture) / 1000.0;
+        value = text[0] == '-' ? seconds - ms : seconds + ms;
+        return true;
     }
 
     /// <summary>Returns NaN for empty, invalid or infinite values so they appear as gaps in plots.</summary>

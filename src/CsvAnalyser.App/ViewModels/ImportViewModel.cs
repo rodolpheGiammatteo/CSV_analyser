@@ -297,6 +297,7 @@ public sealed partial class ImportViewModel : ObservableObject
 
     private static string KindText(CsvFormat f, int c) => f.Kinds[c] switch
     {
+        ColumnKind.Numeric when f.UnpaddedMilliseconds is { } m && m[c] => L.T("Secondes et millisecondes sans zéros (663.99 = 663,099 s)"),
         ColumnKind.Numeric => L.F("Nombre (décimale « {0} »)", f.DecimalOf(c)),
         ColumnKind.Date when f.DateParsers[c] is { IsClock: true } => L.T("Heure ou durée"),
         ColumnKind.Date => L.T("Date et heure"),

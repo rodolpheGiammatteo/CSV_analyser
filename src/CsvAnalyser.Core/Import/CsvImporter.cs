@@ -20,10 +20,9 @@ public static class CsvImporter
 
         var batches = new List<double[][]>();
         var batchLengths = new List<int>();
-        // One parser per column: a column may use the other decimal separator (see CsvFormat.ColumnDecimals).
-        var dot = new NumberParser('.');
-        var comma = new NumberParser(',');
-        var numbers = columns.Select(c => format.DecimalOf(c) == ',' ? comma : dot).ToArray();
+        // One parser per column: a column may use the other decimal separator (see CsvFormat.ColumnDecimals) or
+        // milliseconds without leading zeros (CsvFormat.UnpaddedMilliseconds).
+        var numbers = columns.Select(format.NumberParserOf).ToArray();
 
         using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 16, FileOptions.SequentialScan))
         using (var reader = new StreamReader(stream, format.Encoding, detectEncodingFromByteOrderMarks: true, bufferSize: 1 << 20))

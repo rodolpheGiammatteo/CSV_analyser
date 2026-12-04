@@ -124,6 +124,11 @@ public static partial class CsvFormatDetector
                 ApplyColumnType(cs, samples[c], decimalSeparator, ref kinds[c], ref dateParsers[c], ref columnDecimals[c]);
         }
 
+        var unpadded = new bool[fieldCount];
+        for (int c = 0; c < fieldCount; c++)
+            unpadded[c] = kinds[c] == ColumnKind.Numeric && settings?.Column(c) is not { Type: not ColumnType.Auto }
+                && LooksLikeUnpaddedMilliseconds(samples[c], columnDecimals[c]);
+
         var displayNames = new string[fieldCount];
         var units = new string[fieldCount];
         for (int c = 0; c < fieldCount; c++)
@@ -149,6 +154,7 @@ public static partial class CsvFormatDetector
             Delimiter = delimiter,
             DecimalSeparator = decimalSeparator,
             ColumnDecimals = columnDecimals.All(d => d == decimalSeparator) ? null : columnDecimals,
+            UnpaddedMilliseconds = unpadded.Any(u => u) ? unpadded : null,
             HeaderLineIndex = headerLine,
             UnitLineIndex = unitLine,
             FirstDataLineIndex = firstDataLine,
@@ -317,6 +323,32 @@ public static partial class CsvFormatDetector
             return false;
         var nonEmpty = fields.Where(f => f.Length > 0).ToList();
         return nonEmpty.Count > 0 && DateParser.TryCreate(nonEmpty) is null;
+    }
+
+    /// <summary>
+    /// A time in seconds whose milliseconds lost their leading zeros ("662.899", "663.99", "663.291"): every value has
+    /// 1 to 3 digits after the separator, some fewer than 3, and the column goes back when read as decimals but not
+    /// when read as milliseconds.
+    /// </summary>
+    private static bool LooksLikeUnpaddedMilliseconds(List<string> samples, char separator)
+    {
+        var decimals = new List<double>();
+        var millis = new List<double>();
+        bool shortFraction = false;
+        var numbers = new NumberParser(separator);
+        foreach (var raw in samples)
+        {
+            var s = raw.Trim();
+            if (s.Length == 0)
+                continue;
+            if (!NumberParser.TryParseMilliseconds(s, separator, out double ms) || !numbers.TryParse(s, out double d))
+                return false;
+            shortFraction |= s.Length - s.IndexOf(separator) - 1 < 3;
+            millis.Add(ms);
+            decimals.Add(d);
+        }
+        static int Backs(List<double> v) => v.Zip(v.Skip(1)).Count(p => p.Second < p.First);
+        return shortFraction && millis.Count >= 5 && Backs(millis) == 0 && Backs(decimals) > 0;
     }
 
     private static List<string>[] CollectSamples(IReadOnlyList<string> lines, List<int> nonEmpty, int firstDataLine, char delimiter, int fieldCount)

@@ -48,6 +48,7 @@ public sealed class ImportFormatMatrixTests : IDisposable
     ("duration > 24h", "Duree;V\n23:00:00;1\n25:00:00;2\n", null, TimeKind.DateTime, 7200, null, "V", 2),
     ("epoch s", "time;V\n1796036275;1\n1796036276;2\n", null, TimeKind.EpochSeconds, 1, null, "V", 2),
     ("epoch s dec", "Unix time;V\n1796036275,25;1\n1796036275,75;2\n", null, TimeKind.EpochSeconds, 0.5, null, "V", 2),
+    ("epoch unpadded ms", "timestamp;V\n1796396662.701;1\n1796396662.899;2\n1796396663.99;3\n1796396663.291;4\n1796396663.500;5\n1796396664.5;6\n", null, TimeKind.EpochSeconds, 0.198, null, "V", 2),
     ("epoch ms", "timestamp_ms;V\n1796036275000;1\n1796036275250;2\n", null, TimeKind.EpochMilliseconds, 0.25, null, "V", 2),
     ("relative s", "t [s];V\n0;1\n0,01;2\n", null, TimeKind.Numeric, 0.01, null, "V", 2),
     ("relative ms name", "Time (ms);V\n0;1\n10;2\n", null, TimeKind.Numeric, 10, null, "V", 2),

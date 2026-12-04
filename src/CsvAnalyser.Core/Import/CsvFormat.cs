@@ -27,6 +27,16 @@ public sealed class CsvFormat
 
     public char DecimalOf(int column) => ColumnDecimals is { } d && column < d.Length ? d[column] : DecimalSeparator;
 
+    /// <summary>
+    /// Columns of seconds whose milliseconds are written without leading zeros ("663.99" = 663.099 s), found because
+    /// read as decimals they go back while read as milliseconds they are ascending. Null when there is none.
+    /// </summary>
+    public bool[]? UnpaddedMilliseconds { get; init; }
+
+    /// <summary>The number reader of a column (its decimal separator, its milliseconds).</summary>
+    public NumberParser NumberParserOf(int column) =>
+        new(DecimalOf(column), UnpaddedMilliseconds is { } m && column < m.Length && m[column]);
+
     /// <summary>Raw line index of the header, or -1 when the file has none.</summary>
     public required int HeaderLineIndex { get; init; }
 

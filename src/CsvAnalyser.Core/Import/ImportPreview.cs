@@ -29,7 +29,7 @@ public sealed class ImportPreview
         var format = CsvFormatDetector.Detect(path, settings);
         var lines = CsvFormatDetector.ReadSample(path, format.Encoding);
         var numbers = Enumerable.Range(0, format.ColumnCount)
-            .Select(c => new NumberParser(format.DecimalOf(c)))
+            .Select(format.NumberParserOf)
             .ToArray();
 
         var rows = new List<PreviewCell[]>();
