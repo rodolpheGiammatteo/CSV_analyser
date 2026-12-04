@@ -177,7 +177,10 @@ public partial class MainViewModel
                 }
             }
             missing.AddRange(RebuildComputed(config.Computed));
-
+            // The X column of an added file may be one of its computed curves, which exist only now.
+            for (int i = 1; i < Sources.Count; i++)
+                if (config.Files is { } xFiles && i - 1 < xFiles.Count && xFiles[i - 1].XColumn is { } xc && Sources[i].XColumn != xc)
+                    Sources[i].SetXColumnSilently(xc);
 
             // The annotations kept (layout applied to the same file) find their graph again by its position.
             var annotationGraphs = Annotations.Select(a => a.Graph is { } g ? Graphs.IndexOf(g) : -1).ToList();
@@ -756,23 +759,63 @@ public partial class MainViewModel
         return count;
     }
 
-    /// <summary>The X column first, then the chosen curves (the X column is not repeated).</summary>
-    public IReadOnlyList<ExportColumn> ExportColumnsFor(bool plottedOnly)
+    /// <summary>"All files" in the export: every curve on the rows of the opened file (see <see cref="ExportColumnsFor"/>).</summary>
+    public const int ExportAllFiles = -1;
+
+    /// <summary>
+    /// The X column first, then the chosen curves (the X column is not repeated). <paramref name="file"/>: the index
+    /// of one file (its rows, its columns and computed curves), or <see cref="ExportAllFiles"/>: the rows of the opened
+    /// file with the curves of the other files read at its time (interpolated, empty outside their range; " — file"
+    /// after their name).
+    /// </summary>
+    public IReadOnlyList<ExportColumn> ExportColumnsFor(bool plottedOnly, int file = 0)
     {
-        var ds = Dataset!;
         var option = SelectedXAxis!;
+        var source = file > 0 && file < Sources.Count ? Sources[file] : PrimarySource!;
+        var xChannel = source.XChannel(option);
         var columns = new List<ExportColumn>
         {
-            new(option.Channel is { } ch ? Header(ch) : L.T("N° de ligne"), option.GetValues(ds)),
+            // The opened file: its X as it is; an added file: its X as drawn (offset, real time).
+            new(xChannel is { } ch ? Header(ch) : L.T("N° de ligne"), source.IsPrimary ? option.GetValues(source.Dataset) : source.XValues(option)),
         };
-        var curves = plottedOnly ? PlottedChannels.AsEnumerable() : Channels;
-        // The export writes the rows of the opened file: the columns of compared files (other rows) are left out.
-        foreach (var item in curves.Where(c => c.Channel != option.Channel && !c.IsCompared))
+        foreach (var item in ExportCurves(plottedOnly, source).Where(c => c.Channel != xChannel))
             columns.Add(new ExportColumn(Header(item.Channel), item.Channel.Values));
+        if (file == ExportAllFiles && Sources.Count > 1)
+        {
+            var time = AlignedTime(source);
+            foreach (var other in Sources.Skip(1))
+            {
+                foreach (var item in ExportCurves(plottedOnly, other))
+                {
+                    try
+                    {
+                        columns.Add(new ExportColumn(Header(item.Channel) + " — " + other.Name, ReadOnTimeOf(item, source, time, previous: false)));
+                    }
+                    catch (ArgumentException)
+                    {
+                        // its time goes back: it cannot be read at the time of the opened file
+                    }
+                }
+            }
+        }
         return columns;
 
         static string Header(Channel c) => string.IsNullOrEmpty(c.Unit) ? c.DisplayName : $"{c.DisplayName} [{c.Unit}]";
     }
+
+    /// <summary>Number of columns of <see cref="ExportColumnsFor"/>, without reading the values.</summary>
+    public int ExportColumnCount(bool plottedOnly, int file = 0)
+    {
+        var source = file > 0 && file < Sources.Count ? Sources[file] : PrimarySource!;
+        var xChannel = source.XChannel(SelectedXAxis!);
+        int count = 1 + ExportCurves(plottedOnly, source).Count(c => c.Channel != xChannel);
+        if (file == ExportAllFiles)
+            count += Sources.Skip(1).Sum(s => ExportCurves(plottedOnly, s).Count());
+        return count;
+    }
+
+    private IEnumerable<ChannelItemViewModel> ExportCurves(bool plottedOnly, DataSource source) =>
+        (plottedOnly ? PlottedChannels.AsEnumerable() : Channels).Where(c => (c.Source ?? PrimarySource) == source);
 
     public async Task ExportAsync(string path, IReadOnlyList<ExportColumn> columns, ExportRows rows, CsvExportOptions options)
     {

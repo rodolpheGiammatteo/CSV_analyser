@@ -232,5 +232,9 @@ public partial class MainViewModel
     }
 
     /// <summary>The offset of a file was typed: redrawn with the same view, one undo step.</summary>
-    private void OnSourceOffsetChanged(DataSource source) => RaisePlotChanged(PlotChange.Sources);
+    private void OnSourceOffsetChanged(DataSource source)
+    {
+        RecomputeCrossFile(); // formulas reading another file follow its new position
+        RaisePlotChanged(PlotChange.Sources);
+    }
 }

@@ -28,7 +28,7 @@ public partial class ComputedCurveWindow : FluentWindow
     {
         if (picked is not ChannelItemViewModel item)
             return;
-        string reference = ComputedCurveViewModel.Reference(item);
+        string reference = _viewModel.ReferenceOf(item);
         int caret = ExpressionBox.CaretIndex;
         ExpressionBox.Text = ExpressionBox.Text.Insert(caret, reference);
         ExpressionBox.CaretIndex = caret + reference.Length;

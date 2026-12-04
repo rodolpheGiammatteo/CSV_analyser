@@ -38,6 +38,14 @@ public sealed partial class ExportViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(Summary))]
     private bool _includeDate;
 
+    /// <summary>
+    /// Several files: the index of the file exported (its rows), or <see cref="MainViewModel.ExportAllFiles"/> (every
+    /// curve on the rows of the opened file).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary), nameof(CanIncludeDate), nameof(CanIncludeZones), nameof(FileHelp))]
+    private int _file;
+
     /// <summary>A last column with the name of the annotation zone(s) containing each row.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Summary))]
@@ -60,6 +68,15 @@ public sealed partial class ExportViewModel : ObservableObject
         }
         RangeChoices = ranges;
 
+        if (main.HasSeveralFiles)
+        {
+            FileChoices =
+            [
+                new(MainViewModel.ExportAllFiles, L.F("Tous les fichiers, sur les lignes de « {0} »", main.Sources[0].Name)),
+                .. main.Sources.Select(s => new StyleChoice<int>(s.Index, L.F("{0} seul", s.Name))),
+            ];
+            _file = MainViewModel.ExportAllFiles;
+        }
         int plotted = main.PlottedChannels.Count;
         ColumnChoices =
         [
@@ -69,11 +86,20 @@ public sealed partial class ExportViewModel : ObservableObject
         _plottedOnly = plotted > 0;
         _delimiter = DelimiterChoices.Any(c => c.Value == main.ExportDelimiter) ? main.ExportDelimiter : ";";
         _decimal = DecimalChoices.Any(c => c.Value == main.ExportDecimal) ? main.ExportDecimal : ",";
-        CanIncludeDate = main.Dataset?.Time?.Origin is not null;
         _includeDate = CanIncludeDate;
-        CanIncludeZones = main.HasZones;
         _includeZones = CanIncludeZones;
     }
+
+    /// <summary>The file chosen (the opened one for "all files").</summary>
+    private DataSource Source => File > 0 && File < _main.Sources.Count ? _main.Sources[File] : _main.Sources[0];
+
+    public bool HasSeveralFiles => FileChoices.Count > 0;
+
+    public IReadOnlyList<StyleChoice<int>> FileChoices { get; } = [];
+
+    public string FileHelp => File == MainViewModel.ExportAllFiles
+        ? L.T("Les courbes des autres fichiers sont lues à l'heure de chaque ligne (interpolées, vides hors de leur plage) ; « — fichier » suit leur nom.")
+        : L.T("Les lignes et les colonnes de ce fichier seulement, avec ses courbes calculées.");
 
     public IReadOnlyList<StyleChoice<ExportRangeKind>> RangeChoices { get; }
 
@@ -92,9 +118,10 @@ public sealed partial class ExportViewModel : ObservableObject
         new(".", "Point  (1.5)"),
     ];
 
-    public bool CanIncludeDate { get; }
+    public bool CanIncludeDate => Source.Dataset.Time?.Origin is not null;
 
-    public bool CanIncludeZones { get; }
+    /// <summary>The zones are anchored to the rows of the opened file.</summary>
+    public bool CanIncludeZones => _main.HasZones && Source.IsPrimary;
 
     public string? Error => Delimiter == Decimal ? L.T("Le séparateur de colonnes et la décimale doivent être différents.") : null;
 
@@ -104,28 +131,29 @@ public sealed partial class ExportViewModel : ObservableObject
     {
         get
         {
-            int columns = Columns.Count + (IncludeDate && CanIncludeDate ? 1 : 0) + (IncludeZones && CanIncludeZones ? 1 : 0);
+            int columns = _main.ExportColumnCount(PlottedOnly, File) + (IncludeDate && CanIncludeDate ? 1 : 0) + (IncludeZones && CanIncludeZones ? 1 : 0);
             return L.F("{0:N0} lignes × {1} colonnes (la colonne X en premier)", MainViewModel.CountRows(Rows), columns);
         }
     }
 
     public string SuggestedFileName =>
-        Path.GetFileNameWithoutExtension(_main.Dataset?.FilePath ?? "export") + " - export.csv";
+        Path.GetFileNameWithoutExtension(Source.FilePath) + " - export.csv";
 
     public ExportRows Rows => Range switch
     {
-        ExportRangeKind.Visible when _main.PlotView?.XRange is { } x => _main.RowsInXRange(x.Min, x.Max),
-        ExportRangeKind.BetweenCursors when _main.RowsBetweenCursors is { } rows => rows,
-        _ => ExportRows.All(_main.Dataset?.RowCount ?? 0),
+        ExportRangeKind.Visible when _main.PlotView?.XRange is { } x => _main.RowsInXRange(x.Min, x.Max, Source),
+        ExportRangeKind.BetweenCursors when _main.MeasureA is { } a && _main.MeasureB is { } b && _main.SelectedXAxis is not null
+            => _main.RowsInXRange(Math.Min(a, b), Math.Max(a, b), Source),
+        _ => ExportRows.All(Source.Dataset.RowCount),
     };
 
-    public IReadOnlyList<ExportColumn> Columns => _main.ExportColumnsFor(PlottedOnly);
+    public IReadOnlyList<ExportColumn> Columns => _main.ExportColumnsFor(PlottedOnly, File);
 
     public CsvExportOptions Options => new()
     {
         Delimiter = Delimiter[0],
         DecimalSeparator = Decimal[0],
-        DateColumn = IncludeDate && _main.Dataset?.Time is { Origin: { } origin } time
+        DateColumn = IncludeDate && Source.Dataset.Time is { Origin: { } origin } time
             ? new ExportDateColumn(L.T("Date et heure"), origin, time.Channel.Values)
             : null,
         TextColumns = IncludeZones && CanIncludeZones ? [_main.ZoneExportColumn()] : [],

@@ -60,6 +60,10 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
         // The file it is computed on: that of the edited or clicked curve, else the opened file; only its curves are offered.
         File = request.Editing?.Definition is { } d0 ? main.SourceOf(d0) : request.Source?.Source ?? main.PrimarySource!;
         Curves = main.Channels.Where(c => c != request.Editing && (c.Source ?? main.PrimarySource) == File).ToList();
+        // A formula may also read the curves of the other files, brought onto the time of this one.
+        InsertCurves = main.HasSeveralFiles
+            ? Curves.Concat(main.Channels.Where(c => c != request.Editing && !Curves.Contains(c))).ToList()
+            : Curves;
 
         if (request.Editing?.Definition is { } def)
         {
@@ -105,6 +109,14 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
     public string OkText => Editing is null ? L.T("Créer") : L.T("Enregistrer");
 
     public IReadOnlyList<ChannelItemViewModel> Curves { get; }
+
+    /// <summary>The curves the formula can insert: those of its file, then those of the other files.</summary>
+    public IReadOnlyList<ChannelItemViewModel> InsertCurves { get; }
+
+    public bool HasOtherFiles => _main.HasSeveralFiles;
+
+    /// <summary>The text inserted for a curve: "[column]", or "[column — file]" for another file.</summary>
+    public string ReferenceOf(ChannelItemViewModel item) => _main.ReferenceFrom(item, File);
 
     public static IReadOnlyList<StyleChoice<string>> KindChoices { get; } =
     [
@@ -192,7 +204,7 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
             try
             {
                 var f = Formula.Parse(Expression);
-                var unknown = f.Variables.Where(v => _main.FindCurve(v, File) is null && v is not ("t" or "T")).ToList();
+                var unknown = f.Variables.Where(v => _main.ResolveCurve(v, File) is null && v is not ("t" or "T")).ToList();
                 if (unknown.Count > 0)
                     return L.T("Courbe inconnue : ") + string.Join(", ", unknown.Select(u => $"« {u} »"));
                 return f.Variables.Count == 0 ? L.T("Formule correcte (constante).") : L.T("Formule correcte. Courbes : ") + string.Join(", ", f.Variables);

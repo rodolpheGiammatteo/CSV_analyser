@@ -674,6 +674,9 @@ public partial class MainViewModel : ObservableObject, IChannelHost
     {
         if (Dataset is null || _xAxisSyncSuspended)
             return;
+        // Each added file offers its own computed curves in its X column list.
+        foreach (var source in Sources.Skip(1))
+            source.SetComputed(Channels.Where(c => c.IsComputed && c.Source == source).Select(c => c.Channel).ToList());
         var computed = Channels.Where(c => c.IsComputed && !c.IsCompared).Select(c => c.Channel).ToList(); // on the opened file's rows
         var selected = SelectedXAxis;
         foreach (var stale in XAxisOptions.Where(o => o.IsComputed && !computed.Contains(o.Channel!)).ToList())

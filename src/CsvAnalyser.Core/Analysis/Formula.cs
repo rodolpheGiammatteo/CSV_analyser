@@ -19,39 +19,56 @@ public sealed class Formula
 {
     private readonly Node _root;
 
-    private Formula(Node root, IReadOnlyList<string> variables)
+    private readonly IReadOnlyList<(string Name, bool Step)> _uses;
+
+    private Formula(Node root, IReadOnlyList<string> variables, IReadOnlyList<(string Name, bool Step)> uses)
     {
         _root = root;
         Variables = variables;
+        _uses = uses;
     }
 
     /// <summary>The curve names used by the formula, in order of appearance.</summary>
     public IReadOnlyList<string> Variables { get; }
 
+    /// <summary>
+    /// The curve names used inside <c>prev(…)</c>: a curve of another file brought onto this file's time keeps its
+    /// last value instead of being interpolated (signals in steps). For a curve of the same file it changes nothing.
+    /// </summary>
+    public IReadOnlyList<string> StepVariables => _uses.Where(u => u.Step).Select(u => u.Name).Distinct().ToList();
+
+    private static string Key(string name, bool step) => step ? "\u0001prev\u0001" + name : name;
+
     public static IReadOnlyList<string> FunctionNames { get; } =
     [
         "abs", "sqrt", "exp", "ln", "log10", "sin", "cos", "tan", "asin", "acos", "atan", "atan2",
-        "pow", "min", "max", "round", "floor", "ceil", "sign", "if",
+        "pow", "min", "max", "round", "floor", "ceil", "sign", "if", "prev",
     ];
 
     public static Formula Parse(string text)
     {
         var parser = new Parser(text);
         var root = parser.ParseAll();
-        return new Formula(root, parser.Variables);
+        return new Formula(root, parser.Variables, parser.Uses);
     }
 
     /// <summary>
     /// Computes the formula for every row. <paramref name="resolve"/> gives the values of a curve name
     /// (null = unknown, reported as an error).
     /// </summary>
-    public double[] Evaluate(int rowCount, Func<string, double[]?> resolve)
+    public double[] Evaluate(int rowCount, Func<string, double[]?> resolve) => Evaluate(rowCount, (name, _) => resolve(name));
+
+    /// <summary>
+    /// Computes the formula for every row. <paramref name="resolve"/> gives the values of a curve name, read as steps
+    /// (inside <c>prev(…)</c>) or not (null = unknown, reported as an error).
+    /// </summary>
+    public double[] Evaluate(int rowCount, Func<string, bool, double[]?> resolve)
     {
         var arrays = new Dictionary<string, double[]>(StringComparer.Ordinal);
-        foreach (var name in Variables)
+        foreach (var (name, step) in _uses)
         {
-            var values = resolve(name) ?? throw new FormulaException(L.F("Courbe inconnue : « {0} ».", name), 0);
-            arrays[name] = values;
+            var values = resolve(name, step) ?? throw new FormulaException(L.F("Courbe inconnue : « {0} ».", name), 0);
+            arrays[Key(name, step)] = values;
         }
         var compiled = _root.Compile(arrays);
         var result = new double[rowCount];
@@ -125,6 +142,11 @@ public sealed class Formula
         private int _pos;
 
         public List<string> Variables { get; } = [];
+
+        public List<(string Name, bool Step)> Uses { get; } = [];
+
+        /// <summary>Inside prev(…): the curves met are read as steps.</summary>
+        private int _stepDepth;
 
         public Node ParseAll()
         {
@@ -276,7 +298,10 @@ public sealed class Formula
                 throw new FormulaException(L.T("Nom de courbe vide."), _pos);
             if (!Variables.Contains(name))
                 Variables.Add(name);
-            return new Variable(name);
+            bool step = _stepDepth > 0;
+            if (!Uses.Contains((name, step)))
+                Uses.Add((name, step));
+            return new Variable(Key(name, step));
         }
 
         private Node ParseNumber()
@@ -302,6 +327,8 @@ public sealed class Formula
             Expect('(');
             var args = new List<Node>();
             SkipSpaces();
+            if (name == "prev")
+                _stepDepth++;
             if (!Accept(')'))
             {
                 while (true)
@@ -314,6 +341,8 @@ public sealed class Formula
                     break;
                 }
             }
+            if (name == "prev")
+                _stepDepth--;
 
             Node Arg(int count, Func<Node> make) => args.Count == count
                 ? make()
@@ -343,6 +372,8 @@ public sealed class Formula
                 "ceil" => One(Math.Ceiling),
                 "sign" => One(v => double.IsNaN(v) ? double.NaN : Math.Sign(v)),
                 "if" => Arg(3, () => new Conditional(args[0], args[1], args[2])),
+                // Its curves are read as steps (see StepVariables); the value is the expression itself.
+                "prev" => Arg(1, () => args[0]),
                 _ => throw new FormulaException(L.F("Fonction inconnue : {0}().", name), start),
             };
         }

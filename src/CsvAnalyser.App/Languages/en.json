@@ -731,6 +731,16 @@
     "Ajouter ces {0} fichiers au fichier ouvert, chacun sur son propre axe X ?\n\nOui : les ajouter.\nNon : ouvrir le premier à la place du fichier actuel.": "Add these {0} files to the open file, each on its own X axis?\n\nYes: add them.\nNo: open the first one instead of the current file.",
     "Les courbes calculées utilisent les colonnes du fichier ouvert, pas celles des fichiers ajoutés.": "Computed curves use the columns of the open file, not those of the added files.",
     "Ouvrir un CSV ou un projet, fichiers récents, plusieurs fichiers bout à bout ou ensemble, enregistrer le projet, exporter": "Open a CSV or a project, recent files, several files end to end or to compare, save the project, export",
-    "Le fichier de cette courbe n'est plus ouvert.": "The file of this curve is no longer open."
+    "Le fichier de cette courbe n'est plus ouvert.": "The file of this curve is no longer open.",
+    "Autre fichier": "Other file",
+    "[Courbe — fichier]": "[Curve — file]",
+    "   lue à l'heure de ce fichier, interpolée (vide hors de sa plage)": "   read at the time of this file, interpolated (empty outside its range)",
+    "prev([Courbe — fichier])": "prev([Curve — file])",
+    "   dernière valeur connue : signaux en escalier, consignes": "   last known value: step signals, set points",
+    "« {0} » : le temps de son fichier ne fait pas que croître, elle ne peut pas être lue sur le temps d'un autre fichier.": "\"{0}\": the time of its file does not only increase, it cannot be read on the time of another file.",
+    "Tous les fichiers, sur les lignes de « {0} »": "All files, on the rows of \"{0}\"",
+    "{0} seul": "{0} only",
+    "Les courbes des autres fichiers sont lues à l'heure de chaque ligne (interpolées, vides hors de leur plage) ; « — fichier » suit leur nom.": "The curves of the other files are read at the time of each row (interpolated, empty outside their range); \"— file\" follows their name.",
+    "Les lignes et les colonnes de ce fichier seulement, avec ses courbes calculées.": "The rows and columns of this file only, with its computed curves."
   }
 }

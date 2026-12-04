@@ -278,6 +278,91 @@ public partial class MainViewModel
             ?? Channels.FirstOrDefault(c => Of(c) && c.LegendText == name);
     }
 
+    /// <summary>
+    /// A curve of another file named "[column — file]" (the file name without extension, as after the curve names),
+    /// or null. Used by formulas, which read it at the time of their own file (<see cref="ReadOnTimeOf"/>).
+    /// </summary>
+    public ChannelItemViewModel? FindOtherFileCurve(string name, DataSource file)
+    {
+        int split = name.LastIndexOf(" — ", StringComparison.Ordinal);
+        if (split <= 0)
+            return null;
+        string fileName = name[(split + 3)..].Trim();
+        var other = Sources.FirstOrDefault(s => s != file && string.Equals(s.Name, fileName, StringComparison.OrdinalIgnoreCase));
+        return other is null ? null : FindCurve(name[..split].Trim(), other);
+    }
+
+    /// <summary>A curve of that file, else of another file ("[column — file]").</summary>
+    public ChannelItemViewModel? ResolveCurve(string name, DataSource file) => FindCurve(name, file) ?? FindOtherFileCurve(name, file);
+
+    /// <summary>"[column]" for a curve of that file, "[column — file]" for a curve of another one.</summary>
+    public string ReferenceFrom(ChannelItemViewModel item, DataSource file) =>
+        (item.Source ?? PrimarySource) == file || item.Source is null
+            ? $"[{item.Channel.SourceName}]"
+            : $"[{item.Channel.SourceName} — {item.Source.Name}]";
+
+    /// <summary>
+    /// Time of a file on the common time line: its time (else its rows) plus its X offset, plus the gap between its
+    /// start and the start of the opened file when both are dated — the same alignment as on the time axis.
+    /// </summary>
+    private double[] AlignedTime(DataSource source)
+    {
+        var time = TimeBase(source);
+        double shift = source.Offset + source.TimeShift;
+        return shift == 0 ? time : time.Select(v => v + shift).ToArray();
+    }
+
+    /// <summary>
+    /// The values of a curve of another file read at each row of <paramref name="file"/>: interpolated between its two
+    /// neighbouring samples, or its last value (<paramref name="previous"/>, prev(…) in a formula); NaN outside its range.
+    /// </summary>
+    private double[] ReadOnTimeOf(ChannelItemViewModel item, DataSource file, double[] fileTime, bool previous) =>
+        Resampler.Resample(AlignedTime(item.Source!), item.Channel.Values, fileTime, previous);
+
+    /// <summary>The formula of that definition reads curves of other files (recomputed when an offset changes).</summary>
+    public bool UsesOtherFiles(ComputedCurveConfig def)
+    {
+        if (def.Kind != ComputedCurveConfig.Formula || Sources.Count < 2)
+            return false;
+        DataSource file;
+        try
+        {
+            file = SourceOf(def);
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+        return TryVariables(def.Expression).Any(n => FindCurve(n, file) is null && FindOtherFileCurve(n, file) is not null);
+    }
+
+    /// <summary>
+    /// A file moved (its X offset): the computed curves that read other files are computed again, and those that use
+    /// them after them.
+    /// </summary>
+    private void RecomputeCrossFile()
+    {
+        var changed = new List<ChannelItemViewModel>();
+        foreach (var item in ComputedChannels.ToList())
+        {
+            var def = item.Definition!;
+            if (!UsesOtherFiles(def) && !changed.Any(c => UsesCurve(def, c)))
+                continue;
+            try
+            {
+                var replacement = CreateComputedItem(def, ComputeValues(def));
+                replacement.Channel.DisplayName = item.Name;
+                replacement.Channel.Unit = item.Unit;
+                ReplaceItem(item, replacement);
+                changed.Add(replacement);
+            }
+            catch (Exception ex) when (ex is FormulaException or InvalidOperationException or ArgumentException)
+            {
+                StatusText = L.F("« {0} » n'a pas pu être recalculée : {1}", item.Name, ex.Message);
+            }
+        }
+    }
+
     private bool UsesCurve(ComputedCurveConfig def, ChannelItemViewModel item)
     {
         var inputs = def.Kind == ComputedCurveConfig.Formula
@@ -292,7 +377,7 @@ public partial class MainViewModel
         {
             return false;
         }
-        return inputs.Any(n => FindCurve(n, source) == item);
+        return inputs.Any(n => ResolveCurve(n, source) == item);
     }
 
     private static IReadOnlyList<string> TryVariables(string? expression)
@@ -316,8 +401,25 @@ public partial class MainViewModel
         {
             var formula = Formula.Parse(def.Expression ?? "");
             var t = FormulaTime(file);
-            return formula.Evaluate(ds.RowCount, name =>
-                name is "t" or "T" && FindCurve(name, file) is null ? t : FindCurve(name, file)?.Channel.Values);
+            double[]? fileTime = null; // computed once, when a curve of another file is used
+            return formula.Evaluate(ds.RowCount, (name, step) =>
+            {
+                if (FindCurve(name, file) is { } own)
+                    return own.Channel.Values;
+                if (name is "t" or "T")
+                    return t;
+                if (FindOtherFileCurve(name, file) is not { } other)
+                    return null;
+                fileTime ??= AlignedTime(file);
+                try
+                {
+                    return ReadOnTimeOf(other, file, fileTime, step);
+                }
+                catch (ArgumentException)
+                {
+                    throw new InvalidOperationException(L.F("« {0} » : le temps de son fichier ne fait pas que croître, elle ne peut pas être lue sur le temps d'un autre fichier.", name));
+                }
+            });
         }
 
         var source = FindCurve(def.Source ?? "", file)?.Channel.Values
@@ -524,7 +626,8 @@ public partial class MainViewModel
                 errors.Add(L.F("{0} (nom déjà pris)", def.Name));
                 continue;
             }
-            if (!recomputed && previous.Remove(Key(def), out var kept))
+            // A curve that reads other files depends on their offsets, which the configuration may have changed.
+            if (!recomputed && !UsesOtherFiles(def) && previous.Remove(Key(def), out var kept))
             {
                 Channels.Insert(ComputedChannels.Count(), kept);
                 continue;

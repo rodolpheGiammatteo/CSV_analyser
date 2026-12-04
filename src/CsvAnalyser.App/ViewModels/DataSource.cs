@@ -15,6 +15,7 @@ public sealed partial class DataSource : ObservableObject
     private readonly Action<DataSource> _offsetChanged;
     private (double[] Raw, double Offset, double[] Shifted)? _shifted;
     private double[]? _rows;
+    private IReadOnlyList<Channel> _computed = [];
 
     public DataSource(Dataset dataset, int index, Action<DataSource> offsetChanged)
     {
@@ -82,14 +83,25 @@ public sealed partial class DataSource : ObservableObject
         OnPropertyChanged(nameof(XColumn));
     }
 
-    /// <summary>The choices of the X column list in the header of a compared file.</summary>
+    /// <summary>The choices of the X column list in the header of a compared file (its computed curves last, "ƒ").</summary>
     public IReadOnlyList<StyleChoice<string>> XChoices =>
     [
         new(AutoX, "Automatique"),
         new(RowsX, "N° de ligne"),
         .. Dataset.Channels.Select(c => new StyleChoice<string>(c.SourceName,
             string.IsNullOrEmpty(c.Unit) ? c.DisplayName : $"{c.DisplayName} [{c.Unit}]")),
+        .. _computed.Select(c => new StyleChoice<string>(c.SourceName,
+            "ƒ " + (string.IsNullOrEmpty(c.Unit) ? c.DisplayName : $"{c.DisplayName} [{c.Unit}]"))),
     ];
+
+    /// <summary>The computed curves of this file (choices of its X column); kept in step by the main view model.</summary>
+    public void SetComputed(IReadOnlyList<Channel> computed)
+    {
+        bool sameNames = computed.Select(c => c.SourceName).SequenceEqual(_computed.Select(c => c.SourceName));
+        _computed = computed;
+        if (!sameNames)
+            OnPropertyChanged(nameof(XChoices));
+    }
 
     /// <summary>Restores an offset (project, session, undo) without asking for a redraw.</summary>
     public void SetOffsetSilently(double value)
@@ -153,6 +165,9 @@ public sealed partial class DataSource : ObservableObject
         return SourceChannel(option)?.Values ?? Rows();
     }
 
+    /// <summary>The column (or computed curve) used as this file's X for that option; null = its rows.</summary>
+    public Channel? XChannel(XAxisOption option) => SourceChannel(option);
+
     private Channel? SourceChannel(XAxisOption option)
     {
         if (IsPrimary)
@@ -168,8 +183,10 @@ public sealed partial class DataSource : ObservableObject
         return Dataset.Time?.Channel;
     }
 
+    /// <summary>One of its columns, or one of its computed curves, by source name.</summary>
     public Channel? FindColumn(string sourceName) =>
-        Dataset.Channels.FirstOrDefault(c => c.SourceName == sourceName);
+        Dataset.Channels.FirstOrDefault(c => c.SourceName == sourceName)
+        ?? _computed.FirstOrDefault(c => c.SourceName == sourceName);
 
     private double[] Rows()
     {

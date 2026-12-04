@@ -35,6 +35,15 @@
         <ui:TitleBar Grid.Row="0" Title="Exporter en CSV" ShowMinimize="False" ShowMaximize="False" />
 
         <StackPanel Grid.Row="1" Margin="24,4,24,0">
+            <StackPanel Visibility="{Binding HasSeveralFiles, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Style="{StaticResource SectionTitle}" Text="Fichier" />
+                <ComboBox ItemsSource="{Binding FileChoices}"
+                          SelectedValuePath="Value"
+                          DisplayMemberPath="Label"
+                          SelectedValue="{Binding File}" />
+                <TextBlock Margin="0,4,0,16" Foreground="{DynamicResource AppSecondaryTextBrush}" TextWrapping="Wrap"
+                           Text="{Binding FileHelp}" />
+            </StackPanel>
             <TextBlock Style="{StaticResource SectionTitle}" Text="Lignes" />
             <ComboBox Margin="0,0,0,16"
                       ItemsSource="{Binding RangeChoices}"
