@@ -481,3 +481,6 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 /données de test
+
+# Lanceur local (compile et lance l'application)
+Lancer CSV Analyser.bat
