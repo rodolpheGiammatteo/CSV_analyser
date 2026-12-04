@@ -506,12 +506,7 @@ public partial class MainWindow : FluentWindow
                 case "allFiles":
                     entry.Visibility = _viewModel.HasSeveralFiles && !item.IsComputed ? Visibility.Visible : Visibility.Collapsed;
                     break;
-                case "computedFrom":
-                    // Computed curves work on the rows of the opened file.
-                    entry.Visibility = item.IsCompared ? Visibility.Collapsed : Visibility.Visible;
-                    break;
                 case "duplicate":
-                    entry.Visibility = curves.All(c => c.IsCompared) ? Visibility.Collapsed : Visibility.Visible;
                     ((System.Windows.Controls.MenuItem)entry).Header = curves.Count > 1
                         ? L.F("Dupliquer les {0} courbes", curves.Count)
                         : L.T("Dupliquer");

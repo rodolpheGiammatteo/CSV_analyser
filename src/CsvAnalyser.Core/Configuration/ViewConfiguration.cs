@@ -164,6 +164,12 @@ public sealed class ComputedCurveConfig
 
     public string Unit { get; set; } = "";
 
+    /// <summary>
+    /// The file it is computed on, with its columns and rows: 0 or null = the opened file; 1, 2… =
+    /// <see cref="ViewConfiguration.Files"/>[n - 1] (a file added beside it).
+    /// </summary>
+    public int? File { get; set; }
+
     /// <summary>Formula, MovingAverage, LowPass, HighPass, Derivative or Integral.</summary>
     public string Kind { get; set; } = Formula;
 

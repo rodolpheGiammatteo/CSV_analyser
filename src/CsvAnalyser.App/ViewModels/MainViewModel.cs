@@ -674,7 +674,7 @@ public partial class MainViewModel : ObservableObject, IChannelHost
     {
         if (Dataset is null || _xAxisSyncSuspended)
             return;
-        var computed = Channels.Where(c => c.IsComputed).Select(c => c.Channel).ToList();
+        var computed = Channels.Where(c => c.IsComputed && !c.IsCompared).Select(c => c.Channel).ToList(); // on the opened file's rows
         var selected = SelectedXAxis;
         foreach (var stale in XAxisOptions.Where(o => o.IsComputed && !computed.Contains(o.Channel!)).ToList())
             XAxisOptions.Remove(stale);

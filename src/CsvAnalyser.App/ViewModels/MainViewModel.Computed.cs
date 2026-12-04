@@ -22,11 +22,6 @@ public partial class MainViewModel
     [RelayCommand]
     private void NewComputed(ChannelItemViewModel? source)
     {
-        if (source is { IsCompared: true })
-        {
-            StatusText = L.T("Les courbes calculées utilisent les colonnes du fichier ouvert, pas celles des fichiers ajoutés.");
-            return;
-        }
         if (Dataset is null)
             ShowNeedsFile();
         else
@@ -114,12 +109,10 @@ public partial class MainViewModel
     /// <summary>
     /// Copies of curves: a computed curve gets the same calculation, a file column becomes the formula
     /// « [column] »; the copy is named « … (copie) », keeps the style and graph and comes right after the computed curves.
+    /// A curve of an added file gives a copy computed on that file.
     /// </summary>
     public void DuplicateCurves(IReadOnlyList<ChannelItemViewModel> items)
     {
-        items = items.Where(c => !c.IsCompared).ToList(); // a copy is a computed curve, on the rows of the opened file
-        if (items.Count == 0)
-            return;
         if (Dataset is null || items.Count == 0)
             return;
         var copies = new List<string>();
@@ -129,6 +122,7 @@ public partial class MainViewModel
             {
                 Kind = ComputedCurveConfig.Formula,
                 Expression = "[" + item.Channel.SourceName + "]",
+                File = item.IsCompared ? item.Source!.Index : null,
             };
             def.Name = CopyName(item.Name);
             def.Unit = item.Unit;
@@ -203,9 +197,11 @@ public partial class MainViewModel
     /// resynced during the recording), that time stitched so it never decreases (<see cref="AscendingRuns.Stitch"/>);
     /// else the row number.
     /// </summary>
-    public double[] TimeBase()
+    public double[] TimeBase() => TimeBase(PrimarySource!);
+
+    private double[] TimeBase(DataSource source)
     {
-        var ds = Dataset!;
+        var ds = source.Dataset;
         if (ds.Time?.Channel is { } time)
         {
             if (time.IsSortedAscending)
@@ -217,15 +213,15 @@ public partial class MainViewModel
     }
 
     /// <summary><c>t</c> in a formula: the time column as it is (so <c>t / 60</c> matches the time axis), else the row number.</summary>
-    private double[] FormulaTime()
+    private static double[] FormulaTime(DataSource source)
     {
-        var ds = Dataset!;
+        var ds = source.Dataset;
         return ds.Time?.Channel is { } time && (time.IsSortedAscending || AscendingRuns.IsMostlyAscending(time.Values))
             ? time.Values
             : RowNumbers(ds);
     }
 
-    private double[] RowNumbers(Dataset ds) => XAxisOptions.First(o => o.Channel is null).GetValues(ds);
+    private static double[] RowNumbers(Dataset ds) => Enumerable.Range(0, ds.RowCount).Select(i => (double)i).ToArray();
 
     /// <summary>
     /// The variable of a filter, derivative or integral (<see cref="ComputedCurveConfig.Variable"/>): the time in the
@@ -233,12 +229,12 @@ public partial class MainViewModel
     /// </summary>
     private double[] VariableValues(ComputedCurveConfig def, bool needsAscending)
     {
-        var ds = Dataset!;
+        var source = SourceOf(def);
         if (def.Variable == ComputedCurveConfig.VariableRows)
-            return RowNumbers(ds);
+            return RowNumbers(source.Dataset);
         if (def.Variable is { Length: > 0 } name)
         {
-            var curve = FindCurve(name) ?? throw new InvalidOperationException(L.F("Courbe inconnue : « {0} ».", name));
+            var curve = FindCurve(name, source) ?? throw new InvalidOperationException(L.F("Courbe inconnue : « {0} ».", name));
             var values = curve.Channel.Values;
             if (!needsAscending || curve.Channel.IsSortedAscending)
                 return values;
@@ -246,28 +242,57 @@ public partial class MainViewModel
                 return AscendingRuns.Stitch(values);
             throw new InvalidOperationException(L.F("« {0} » ne fait pas que croître : la moyenne glissante et les filtres ont besoin d'une variable croissante (la dérivée et l'intégrale s'en passent).", curve.Name));
         }
-        var time = TimeBase();
+        var time = TimeBase(source);
         double seconds = ComputedCurveConfig.SecondsPer(def.TimeUnit);
-        return !HasTimeBase || seconds == 1 ? time : time.Select(v => v / seconds).ToArray();
+        return !HasTimeBaseFor(source) || seconds == 1 ? time : time.Select(v => v / seconds).ToArray();
     }
 
-    /// <summary>True when the filters work in seconds (else in rows).</summary>
-    public bool HasTimeBase => Dataset?.Time?.Channel is { } time
+    /// <summary>True when the filters work in seconds (else in rows), for the opened file.</summary>
+    public bool HasTimeBase => PrimarySource is { } p && HasTimeBaseFor(p);
+
+    /// <summary>True when the filters of curves computed on that file work in seconds (else in rows).</summary>
+    public static bool HasTimeBaseFor(DataSource source) => source.Dataset.Time?.Channel is { } time
         && (time.IsSortedAscending || AscendingRuns.IsMostlyAscending(time.Values));
 
-    /// <summary>A curve by column name, then by displayed name, then by "name [unit]".</summary>
-    public ChannelItemViewModel? FindCurve(string name) =>
-        // Computed curves work on the rows of the opened file: the columns of compared files are not candidates.
-        Channels.FirstOrDefault(c => !c.IsCompared && c.Channel.SourceName == name)
-        ?? Channels.FirstOrDefault(c => !c.IsCompared && c.Name == name)
-        ?? Channels.FirstOrDefault(c => !c.IsCompared && c.LegendText == name);
+    /// <summary>The file a computed curve is computed on (<see cref="ComputedCurveConfig.File"/>).</summary>
+    public DataSource SourceOf(ComputedCurveConfig def)
+    {
+        int file = def.File ?? 0;
+        if (file <= 0)
+            return PrimarySource ?? throw new InvalidOperationException(L.T("Aucun fichier ouvert."));
+        return file < Sources.Count ? Sources[file] : throw new InvalidOperationException(L.T("Le fichier de cette courbe n'est plus ouvert."));
+    }
+
+    /// <summary>A curve of the opened file by column name, then by displayed name, then by "name [unit]".</summary>
+    public ChannelItemViewModel? FindCurve(string name) => PrimarySource is { } p ? FindCurve(name, p) : null;
+
+    /// <summary>
+    /// A curve of that file by column name, then by displayed name, then by "name [unit]": a computed curve works on
+    /// the rows of one file, so only its curves are candidates.
+    /// </summary>
+    public ChannelItemViewModel? FindCurve(string name, DataSource source)
+    {
+        bool Of(ChannelItemViewModel c) => (c.Source ?? PrimarySource) == source;
+        return Channels.FirstOrDefault(c => Of(c) && c.Channel.SourceName == name)
+            ?? Channels.FirstOrDefault(c => Of(c) && c.Name == name)
+            ?? Channels.FirstOrDefault(c => Of(c) && c.LegendText == name);
+    }
 
     private bool UsesCurve(ComputedCurveConfig def, ChannelItemViewModel item)
     {
         var inputs = def.Kind == ComputedCurveConfig.Formula
             ? TryVariables(def.Expression)
             : [def.Source ?? "", def.Variable is { Length: > 0 } v && v != ComputedCurveConfig.VariableRows ? v : ""];
-        return inputs.Any(n => FindCurve(n) == item);
+        DataSource source;
+        try
+        {
+            source = SourceOf(def);
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+        return inputs.Any(n => FindCurve(n, source) == item);
     }
 
     private static IReadOnlyList<string> TryVariables(string? expression)
@@ -285,16 +310,17 @@ public partial class MainViewModel
     /// <summary>Computes the values of a definition; throws with a French message when impossible.</summary>
     public double[] ComputeValues(ComputedCurveConfig def)
     {
-        var ds = Dataset ?? throw new InvalidOperationException(L.T("Aucun fichier ouvert."));
+        var file = SourceOf(def);
+        var ds = file.Dataset;
         if (def.Kind == ComputedCurveConfig.Formula)
         {
             var formula = Formula.Parse(def.Expression ?? "");
-            var t = FormulaTime();
+            var t = FormulaTime(file);
             return formula.Evaluate(ds.RowCount, name =>
-                name is "t" or "T" && FindCurve(name) is null ? t : FindCurve(name)?.Channel.Values);
+                name is "t" or "T" && FindCurve(name, file) is null ? t : FindCurve(name, file)?.Channel.Values);
         }
 
-        var source = FindCurve(def.Source ?? "")?.Channel.Values
+        var source = FindCurve(def.Source ?? "", file)?.Channel.Values
             ?? throw new InvalidOperationException(L.F("Courbe inconnue : « {0} ».", def.Source));
         bool needsAscending = def.Kind is not (ComputedCurveConfig.Derivative or ComputedCurveConfig.Integral);
         var time = VariableValues(def, needsAscending);
@@ -411,7 +437,7 @@ public partial class MainViewModel
     }
 
     private ChannelItemViewModel CreateComputedItem(ComputedCurveConfig def, double[] values) =>
-        new(new Channel(def.Name, values) { Unit = def.Unit.Trim() }, this) { Definition = def.Clone(), Source = PrimarySource };
+        new(new Channel(def.Name, values) { Unit = def.Unit.Trim() }, this) { Definition = def.Clone(), Source = SourceOf(def) };
 
     /// <summary>Puts <paramref name="replacement"/> in place of <paramref name="old"/>: same list position, graph, style, plotted state.</summary>
     private void ReplaceItem(ChannelItemViewModel old, ChannelItemViewModel replacement)

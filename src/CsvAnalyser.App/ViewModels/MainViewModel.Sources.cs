@@ -176,6 +176,8 @@ public partial class MainViewModel
             Sources.Remove(source);
             for (int i = 0; i < Sources.Count; i++)
                 Sources[i].Index = i;
+            foreach (var item in ComputedChannels)
+                item.Definition!.File = item.IsCompared ? item.Source!.Index : null;
             RemoveEmptyGraphs();
         }
         finally

@@ -57,7 +57,9 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
     {
         _main = main;
         Editing = request.Editing;
-        Curves = main.Channels.Where(c => c != request.Editing).ToList();
+        // The file it is computed on: that of the edited or clicked curve, else the opened file; only its curves are offered.
+        File = request.Editing?.Definition is { } d0 ? main.SourceOf(d0) : request.Source?.Source ?? main.PrimarySource!;
+        Curves = main.Channels.Where(c => c != request.Editing && (c.Source ?? main.PrimarySource) == File).ToList();
 
         if (request.Editing?.Definition is { } def)
         {
@@ -65,22 +67,22 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
             _name = def.Name;
             _unit = def.Unit;
             _expression = def.Expression ?? "";
-            _source = def.Source is { } s ? main.FindCurve(s) : null;
+            _source = def.Source is { } s ? main.FindCurve(s, File) : null;
             _parameterText = def.Parameter is { } p ? p.ToString("G6", CultureInfo.CurrentCulture) : "";
             _zeroPhase = def.ZeroPhase;
             _timeUnit = def.TimeUnit ?? "s";
-            if (def.Variable == ComputedCurveConfig.VariableRows || def.Variable is null && !main.HasTimeBase)
+            if (def.Variable == ComputedCurveConfig.VariableRows || def.Variable is null && !HasTimeBase)
                 _variableKind = "rows";
             else if (def.Variable is { Length: > 0 } variable)
             {
                 _variableKind = "column";
-                _variableCurve = main.FindCurve(variable);
+                _variableCurve = main.FindCurve(variable, File);
             }
             _nameTouched = _unitTouched = true;
         }
         else
         {
-            if (!main.HasTimeBase)
+            if (!HasTimeBase)
                 _variableKind = "rows";
             _source = request.Source ?? main.PlottedChannels.FirstOrDefault() ?? Curves.FirstOrDefault();
             if (request.Source is not null)
@@ -92,7 +94,13 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
 
     public ChannelItemViewModel? Editing { get; }
 
-    public string Title => Editing is null ? L.T("Nouvelle courbe calculée") : L.T("Modifier la courbe calculée");
+    /// <summary>The file whose columns and rows it uses.</summary>
+    public DataSource File { get; }
+
+    private bool HasTimeBase => MainViewModel.HasTimeBaseFor(File);
+
+    public string Title => (Editing is null ? L.T("Nouvelle courbe calculée") : L.T("Modifier la courbe calculée"))
+        + (_main.HasSeveralFiles ? " — " + File.Name : "");
 
     public string OkText => Editing is null ? L.T("Créer") : L.T("Enregistrer");
 
@@ -117,7 +125,7 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
     public bool HasZeroPhase => Kind is ComputedCurveConfig.LowPass or ComputedCurveConfig.HighPass;
 
     /// <summary>"Par rapport à": the time (only with a time column), the row number, or another curve.</summary>
-    public IReadOnlyList<StyleChoice<string>> VariableChoices => _main.HasTimeBase
+    public IReadOnlyList<StyleChoice<string>> VariableChoices => HasTimeBase
         ? [new("time", "Temps"), new("rows", "N° de ligne"), new("column", "Une autre courbe")]
         : [new("rows", "N° de ligne"), new("column", "Une autre courbe")];
 
@@ -151,7 +159,7 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
     };
 
     /// <summary>What <c>t</c> is in a formula, with its unit: the time column, or the row number without one.</summary>
-    public string TimeHelp => _main.HasTimeBase && _main.Dataset?.Time?.Channel is { } time
+    public string TimeHelp => HasTimeBase && File.Dataset.Time?.Channel is { } time
         ? (time.Unit.Length > 0 ? L.F(" = temps, en {0}", time.Unit) : L.T(" = temps"))
         : L.T(" = n° de ligne (pas de colonne de temps)");
 
@@ -184,7 +192,7 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
             try
             {
                 var f = Formula.Parse(Expression);
-                var unknown = f.Variables.Where(v => _main.FindCurve(v) is null && v is not ("t" or "T")).ToList();
+                var unknown = f.Variables.Where(v => _main.FindCurve(v, File) is null && v is not ("t" or "T")).ToList();
                 if (unknown.Count > 0)
                     return L.T("Courbe inconnue : ") + string.Join(", ", unknown.Select(u => $"« {u} »"));
                 return f.Variables.Count == 0 ? L.T("Formule correcte (constante).") : L.T("Formule correcte. Courbes : ") + string.Join(", ", f.Variables);
@@ -222,9 +230,9 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
 
     private string DefaultParameter(string kind) => kind switch
     {
-        ComputedCurveConfig.MovingAverage => _main.HasTimeBase ? "1" : "10",
+        ComputedCurveConfig.MovingAverage => HasTimeBase ? "1" : "10",
         // In the user's number format: "0,05" could not be read back on an English Windows.
-        ComputedCurveConfig.LowPass or ComputedCurveConfig.HighPass => _main.HasTimeBase ? "1" : 0.05.ToString(CultureInfo.CurrentCulture),
+        ComputedCurveConfig.LowPass or ComputedCurveConfig.HighPass => HasTimeBase ? "1" : 0.05.ToString(CultureInfo.CurrentCulture),
         _ => "",
     };
 
@@ -267,7 +275,8 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
     /// <summary>The definition, or null with <see cref="Error"/> set.</summary>
     public ComputedCurveConfig? BuildDefinition()
     {
-        var def = new ComputedCurveConfig { Kind = Kind, Name = Name.Trim(), Unit = Unit.Trim(), ZeroPhase = ZeroPhase };
+        var def = new ComputedCurveConfig { Kind = Kind, Name = Name.Trim(), Unit = Unit.Trim(), ZeroPhase = ZeroPhase,
+            File = File.IsPrimary ? null : File.Index };
         if (IsFormula)
         {
             def.Expression = Expression.Trim();
