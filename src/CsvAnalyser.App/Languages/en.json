@@ -730,6 +730,7 @@
     "Ajouter « {0} » au fichier ouvert, sur son propre axe X ?\n\nOui : l'ajouter.\nNon : l'ouvrir à la place du fichier actuel.": "Add \"{0}\" to the open file, on its own X axis?\n\nYes: add it.\nNo: open it instead of the current file.",
     "Ajouter ces {0} fichiers au fichier ouvert, chacun sur son propre axe X ?\n\nOui : les ajouter.\nNon : ouvrir le premier à la place du fichier actuel.": "Add these {0} files to the open file, each on its own X axis?\n\nYes: add them.\nNo: open the first one instead of the current file.",
     "Les courbes calculées utilisent les colonnes du fichier ouvert, pas celles des fichiers ajoutés.": "Computed curves use the columns of the open file, not those of the added files.",
-    "Ouvrir un CSV ou un projet, fichiers récents, plusieurs fichiers bout à bout ou ensemble, enregistrer le projet, exporter": "Open a CSV or a project, recent files, several files end to end or to compare, save the project, export"
+    "Ouvrir un CSV ou un projet, fichiers récents, plusieurs fichiers bout à bout ou ensemble, enregistrer le projet, exporter": "Open a CSV or a project, recent files, several files end to end or to compare, save the project, export",
+    "Le fichier de cette courbe n'est plus ouvert.": "The file of this curve is no longer open."
   }
 }
