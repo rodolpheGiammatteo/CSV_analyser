@@ -121,6 +121,7 @@ public partial class MainWindow
             new("file.menu", file, "Menu Fichier", "", () => ShowFileMenu(recentOnly: false)),
             new("file.compare", file, "Ajouter d'autres fichiers…", "", Cmd(vm.AddCompareFileCommand)),
             new("file.append", file, "Ajouter à la suite du fichier ouvert…", "", Cmd(vm.AppendFilesCommand)),
+            new("file.manage", file, "Gérer les fichiers…", "", Cmd(vm.ManageFilesCommand)),
             new("file.openEndToEnd", file, "Ouvrir des fichiers bout à bout…", "", Cmd(vm.OpenEndToEndCommand)),
             new("file.save", file, "Enregistrer le projet", "Ctrl+S", Cmd(vm.SaveProjectCommand)),
             new("file.saveAs", file, "Enregistrer le projet sous…", "Ctrl+Shift+S", Cmd(vm.SaveProjectAsCommand)),

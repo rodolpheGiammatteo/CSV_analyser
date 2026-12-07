@@ -13,6 +13,7 @@ public partial class MainWindow : FluentWindow
 {
     /// <summary>The graphs window while it is open (not modal).</summary>
     private AxesWindow? _axesWindow;
+    private FilesWindow? _filesWindow;
 
     private readonly MainViewModel _viewModel;
     private readonly PlotController _plotController;
@@ -35,6 +36,9 @@ public partial class MainWindow : FluentWindow
         };
         PlaceCursorCard();
         SetupShortcuts();
+        viewModel.AskReopenLayout = description => System.Windows.MessageBox.Show(this,
+            L.F("Ce fichier a déjà été ouvert. Reprendre sa mise en page de la dernière fois ?\n\n{0}\n\nOui : la reprendre.\nNon : repartir de zéro (elle sera remplacée par la nouvelle).\n\nParamètres → Général → Fichiers : la reprendre toujours, ou jamais, sans demander.", description),
+            L.T("Mise en page précédente"), System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) == System.Windows.MessageBoxResult.Yes;
         viewModel.ShowImportAssistant = (path, initial, doubt, pattern) =>
         {
             var window = new ImportWindow(new ViewModels.ImportViewModel(path, initial, doubt, pattern)) { Owner = this };
@@ -61,6 +65,20 @@ public partial class MainWindow : FluentWindow
             _axesWindow = new AxesWindow(viewModel, graph) { Owner = this };
             _axesWindow.Closed += (_, _) => _axesWindow = null;
             _axesWindow.Show();
+        };
+        viewModel.ManageFilesRequested += (_, _) =>
+        {
+            // Not modal, one at a time.
+            if (_filesWindow is { } open)
+            {
+                if (open.WindowState == WindowState.Minimized)
+                    open.WindowState = WindowState.Normal;
+                open.Activate();
+                return;
+            }
+            _filesWindow = new FilesWindow(viewModel) { Owner = this };
+            _filesWindow.Closed += (_, _) => _filesWindow = null;
+            _filesWindow.Show();
         };
         viewModel.PlotChanged += (_, change) =>
         {
@@ -94,6 +112,7 @@ public partial class MainWindow : FluentWindow
                 return;
             }
             _axesWindow?.Close(); // first: its empty graphs are removed and its placement saved
+            _filesWindow?.Close();
             viewModel.SaveSession();
             SavePlacement();
         };
@@ -282,76 +301,13 @@ public partial class MainWindow : FluentWindow
         if (hasData)
         {
             menu.Items.Add(new Separator());
-            if (vm.Sources.Count > 1)
-            {
-                // Several files: choose the one the new files follow.
-                var append = new System.Windows.Controls.MenuItem
-                {
-                    Header = L.T("Ajouter à la suite d'un fichier"),
-                    Icon = new SymbolIcon(SymbolRegular.DocumentArrowRight24),
-                    ToolTip = L.T("Un enregistrement arrêté puis repris : les fichiers sont mis bout à bout, dans l'ordre de leur date de début"),
-                };
-                foreach (var source in vm.Sources)
-                    append.Items.Add(new System.Windows.Controls.MenuItem
-                    {
-                        Header = System.IO.Path.GetFileName(source.FilePath).Replace("_", "__") + "…", // "_" would be an access key
-                        ToolTip = string.Join("\n", source.Dataset.SourceFiles),
-                        Command = vm.AppendFilesCommand,
-                        CommandParameter = source,
-                    });
-                menu.Items.Add(append);
-            }
-            else
-                menu.Items.Add(Item("Ajouter à la suite du fichier ouvert…", SymbolRegular.DocumentArrowRight24, vm.AppendFilesCommand, "file.append",
-                    "Un enregistrement arrêté puis repris : les fichiers sont mis bout à bout, dans l'ordre de leur date de début"));
-            var chains = vm.Sources.Where(s => s.Dataset.IsConcatenated).ToList();
-            if (chains.Count > 0)
-            {
-                // Files put end to end: one of them can leave (the last one of a file stays).
-                var remove = new System.Windows.Controls.MenuItem
-                {
-                    Header = L.T("Retirer un fichier de la suite"),
-                    Icon = new SymbolIcon(SymbolRegular.DocumentDismiss24),
-                    ToolTip = L.T("Les autres fichiers sont relus, la mise en page est gardée ; les annotations du fichier retiré sont supprimées"),
-                };
-                foreach (var chain in chains)
-                {
-                    if (remove.Items.Count > 0)
-                        remove.Items.Add(new Separator());
-                    foreach (var file in chain.Dataset.SourceFiles)
-                        remove.Items.Add(new System.Windows.Controls.MenuItem
-                        {
-                            Header = System.IO.Path.GetFileName(file).Replace("_", "__"), // "_" would be an access key
-                            ToolTip = file,
-                            Command = vm.RemoveFromChainCommand,
-                            CommandParameter = new MainViewModel.ChainPart(chain, file),
-                        });
-                }
-                menu.Items.Add(remove);
-            }
+            menu.Items.Add(Item("Ajouter à la suite du fichier ouvert…", SymbolRegular.DocumentArrowRight24, vm.AppendFilesCommand, "file.append",
+                "Un enregistrement arrêté puis repris : les fichiers sont mis bout à bout, dans l'ordre de leur date de début"));
             menu.Items.Add(Item("Ajouter d'autres fichiers…", SymbolRegular.DocumentAdd24, vm.AddCompareFileCommand, "file.compare",
                 "Un ou plusieurs fichiers tracés avec celui ouvert, chacun sur son propre axe X, recalable : un autre enregistrement à comparer, ou d'autres mesures du même essai (puissance, températures…)"));
-            var importable = vm.Sources.Where(s => !s.Dataset.IsConcatenated).ToList();
-            if (vm.Sources.Count > 1 && importable.Count > 0)
-            {
-                // Several files: choose the one to read again.
-                var import = new System.Windows.Controls.MenuItem
-                {
-                    Header = L.T("Réglages d'import d'un fichier"),
-                    Icon = new SymbolIcon(SymbolRegular.TableSettings24),
-                    ToolTip = L.T("Relire un des fichiers avec d'autres réglages, en gardant la mise en page"),
-                };
-                foreach (var source in importable)
-                    import.Items.Add(new System.Windows.Controls.MenuItem
-                    {
-                        Header = System.IO.Path.GetFileName(source.FilePath).Replace("_", "__") + "…", // "_" would be an access key
-                        ToolTip = source.FilePath,
-                        Command = vm.EditImportSettingsCommand,
-                        CommandParameter = source,
-                    });
-                menu.Items.Add(import);
-            }
-            else if (importable.Count > 0)
+            menu.Items.Add(Item("Gérer les fichiers…", SymbolRegular.DocumentMultiple24, vm.ManageFilesCommand, "file.manage",
+                "Les fichiers ouverts, ensemble (bout à bout) ou séparés : nom court, affichage, couleurs, décalage, ajout, retrait, déplacement"));
+            if (vm.Sources.Count == 1 && vm.Dataset is { IsConcatenated: false })
                 menu.Items.Add(Item("Réglages d'import du fichier ouvert…", SymbolRegular.TableSettings24, vm.EditImportSettingsCommand, "file.importSettings",
                     "Relire le fichier ouvert avec d'autres réglages, en gardant la mise en page"));
             menu.Items.Add(new Separator());
@@ -567,6 +523,13 @@ public partial class MainWindow : FluentWindow
     }
 
     /// <summary>File header of the curve list: Entrée applies the typed X offset.</summary>
+    /// <summary>Eye of a file header in the curve list.</summary>
+    private void OnToggleSourceHidden(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is System.Windows.Data.CollectionViewGroup { Name: DataSource source })
+            source.IsHidden = !source.IsHidden;
+    }
+
     private void OnOffsetKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && sender is System.Windows.Controls.TextBox box)
@@ -669,6 +632,18 @@ public partial class MainWindow : FluentWindow
         bool overNewGraph = IsOverNewGraphZone(position);
         NewGraphZone.BorderThickness = new Thickness(overNewGraph ? 3 : 1);
 
+        var insertion = overNewGraph ? null : InsertionAt(position);
+        if (insertion is { } at)
+        {
+            // A new graph between two graphs, or above the first one.
+            InsertBar.Width = Math.Max(0, at.Width - 16);
+            Canvas.SetLeft(InsertBar, at.Left + 8);
+            Canvas.SetTop(InsertBar, Math.Max(0, at.Y - InsertBar.Height / 2));
+            InsertBar.Visibility = Visibility.Visible;
+            DropHighlight.Visibility = Visibility.Collapsed;
+            return;
+        }
+        InsertBar.Visibility = Visibility.Collapsed;
         if (!overNewGraph && _plotController.GraphIndexAt(position) is { } index && _plotController.GraphBounds(index) is { } bounds)
         {
             Canvas.SetLeft(DropHighlight, bounds.Left + 2);
@@ -696,11 +671,35 @@ public partial class MainWindow : FluentWindow
             return;
         e.Handled = true;
         var position = e.GetPosition(PlotView);
-        GraphViewModel? target = IsOverNewGraphZone(position)
-            ? null
-            : _viewModel.GraphAt(_plotController.GraphIndexAt(position) ?? 0);
+        var curves = _draggedCurves.Contains(item) ? _draggedCurves : [item];
+        bool overNewGraph = IsOverNewGraphZone(position);
+        var insertion = overNewGraph ? null : InsertionAt(position);
         HideDropTargets();
-        _viewModel.MoveChannelsToGraph(_draggedCurves.Contains(item) ? _draggedCurves : [item], target);
+        if (insertion is { } at)
+        {
+            _viewModel.MoveChannelsToNewGraph(curves, at.Index);
+            return;
+        }
+        GraphViewModel? target = overNewGraph ? null : _viewModel.GraphAt(_plotController.GraphIndexAt(position) ?? 0);
+        _viewModel.MoveChannelsToGraph(curves, target);
+    }
+
+    /// <summary>
+    /// Near the top or bottom edge of a graph while a curve is dragged: a new graph goes there (index in the graph
+    /// list, and where to draw the insertion bar). The bottom strip still adds one at the end.
+    /// </summary>
+    private (int Index, double Y, double Left, double Width)? InsertionAt(Point position)
+    {
+        if (_plotController.GraphIndexAt(position) is not { } i || _plotController.GraphBounds(i) is not { } r
+            || _viewModel.GraphAt(i) is not { } graph)
+            return null;
+        double band = Math.Min(26, r.Height * 0.22);
+        int index = _viewModel.Graphs.IndexOf(graph);
+        if (position.Y <= r.Top + band)
+            return (index, r.Top, r.Left, r.Width);
+        if (position.Y >= r.Bottom - band)
+            return (index + 1, r.Bottom, r.Left, r.Width);
+        return null;
     }
 
     private bool IsOverNewGraphZone(Point position) =>
@@ -710,6 +709,7 @@ public partial class MainWindow : FluentWindow
     {
         NewGraphZone.Visibility = Visibility.Collapsed;
         DropHighlight.Visibility = Visibility.Collapsed;
+        InsertBar.Visibility = Visibility.Collapsed;
     }
 
     private void OnDragOver(object sender, DragEventArgs e)

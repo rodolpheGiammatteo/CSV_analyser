@@ -63,7 +63,7 @@ Je suis assez content de cette première version. J'espère qu'elle pourra aider
 - La mise en page de chaque fichier est retrouvée automatiquement à sa réouverture.
 - **Projets** (`.json`) : le fichier CSV et toute sa mise en page, à rouvrir d'un double-clic.
 - **Configurations réutilisables** : la même mise en page appliquée à un autre enregistrement qui a les mêmes colonnes.
-- **Comparer des fichiers** sur les mêmes graphes, ou ouvrir des fichiers **bout à bout** (un enregistrement arrêté puis repris).
+- **Comparer des fichiers** sur les mêmes graphes, ou ouvrir des fichiers **bout à bout** (un enregistrement arrêté puis repris) ; la fenêtre **Fichiers** les gère : nom court, affichage, couleurs, trait, décalage, fichiers mis à la suite ou séparés par glisser-déposer.
 - **Export CSV** de tout ou partie des données (zone visible, entre les curseurs), courbes calculées comprises.
 
 ### Et aussi

@@ -72,8 +72,8 @@ public sealed partial class ExportViewModel : ObservableObject
         {
             FileChoices =
             [
-                new(MainViewModel.ExportAllFiles, L.F("Tous les fichiers, sur les lignes de « {0} »", main.Sources[0].Name)),
-                .. main.Sources.Select(s => new StyleChoice<int>(s.Index, L.F("{0} seul", s.Name))),
+                new(MainViewModel.ExportAllFiles, L.F("Tous les fichiers, sur les lignes de « {0} »", main.Sources[0].DisplayName)),
+                .. main.Sources.Select(s => new StyleChoice<int>(s.Index, L.F("{0} seul", s.DisplayName))),
             ];
             _file = MainViewModel.ExportAllFiles;
         }

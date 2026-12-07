@@ -59,6 +59,9 @@ public sealed class ViewConfiguration
     /// <summary>X offset of the opened file (null = 0).</summary>
     public double? XOffset { get; set; }
 
+    /// <summary>Short name, hidden state, colors and line of the opened file (several files); null = defaults.</summary>
+    public FileDisplayConfig? FileDisplay { get; set; }
+
     /// <summary>Files added to compare with the opened one, in order (curve <see cref="CurveConfig.File"/> 1, 2…).</summary>
     public List<ComparedFileConfig>? Files { get; set; }
 
@@ -293,6 +296,30 @@ public sealed class ComparedFileConfig
 
     /// <summary>Files put end to end after <see cref="Path"/> (one recording in several files); null = none.</summary>
     public List<string>? Appended { get; set; }
+
+    /// <summary>Short name, hidden state, colors and line of this file; null = defaults.</summary>
+    public FileDisplayConfig? Display { get; set; }
+}
+
+/// <summary>How the curves of one file are shown (files window).</summary>
+public sealed class FileDisplayConfig
+{
+    /// <summary>Short name shown after its curves instead of the file name.</summary>
+    public string? Alias { get; set; }
+
+    /// <summary>Its curves are not drawn for the moment.</summary>
+    public bool? Hidden { get; set; }
+
+    /// <summary>"Own" (its own colors), "Reference" (those of the same column of the opened file), "Single" (one color).</summary>
+    public string? Colors { get; set; }
+
+    /// <summary>The color of "Single", "#RRGGBB".</summary>
+    public string? Color { get; set; }
+
+    /// <summary>Line of its curves whose line was not chosen one by one; null = automatic.</summary>
+    public string? Line { get; set; }
+
+    public bool IsEmpty => string.IsNullOrWhiteSpace(Alias) && Hidden != true && Colors is null && Line is null;
 }
 
 public sealed class CurveConfig

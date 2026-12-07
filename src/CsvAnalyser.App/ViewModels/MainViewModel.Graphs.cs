@@ -58,6 +58,25 @@ public partial class MainViewModel
         return graph;
     }
 
+    /// <summary>
+    /// Puts curves in a new graph inserted at <paramref name="index"/> of <see cref="Graphs"/> (a curve dropped between
+    /// two graphs, or above the first one). Nothing happens when they are alone in a graph next to that place.
+    /// </summary>
+    public void MoveChannelsToNewGraph(IReadOnlyList<ChannelItemViewModel> items, int index)
+    {
+        if (items.Count == 0)
+            return;
+        index = Math.Clamp(index, 0, Graphs.Count);
+        if (items.All(c => c.IsPlotted) && items.Select(c => c.Graph).Distinct().ToList() is [{ } only]
+            && PlottedChannels.Where(c => c.Graph == only).All(items.Contains)
+            && Graphs.IndexOf(only) is var at && (at == index || at == index - 1))
+            return; // the same graph, at the same place
+        var graph = NewGraph();
+        Graphs.Insert(index, graph);
+        RenumberGraphs();
+        MoveChannelsToGraph(items, graph);
+    }
+
     public void MoveGraph(GraphViewModel graph, int delta)
     {
         int from = Graphs.IndexOf(graph);

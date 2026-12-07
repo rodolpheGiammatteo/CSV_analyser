@@ -17,15 +17,32 @@ public partial class MainViewModel
     /// <summary>Set by the plot controller.</summary>
     public IPlotView? PlotView { get; set; }
 
-    /// <summary>Reopening a file restores the layout it had when it was left.</summary>
+    /// <summary>Reopening a file: its last layout is offered (a question), taken back, or not.</summary>
     [ObservableProperty]
-    private bool _restoreLayout;
+    private LayoutRestore _reopenLayout;
 
-    partial void OnRestoreLayoutChanged(bool value)
+    partial void OnReopenLayoutChanged(LayoutRestore value)
     {
-        _settings.RestoreLayout = value;
+        _settings.ReopenLayout = value;
+        _settings.RestoreLayout = value != LayoutRestore.Never;
         _settings.Save();
     }
+
+    public static IReadOnlyList<StyleChoice<LayoutRestore>> ReopenLayoutChoices { get; } =
+    [
+        new(LayoutRestore.Ask, "Demander s'il faut la reprendre"),
+        new(LayoutRestore.Always, "La reprendre toujours"),
+        new(LayoutRestore.Never, "Ne jamais la reprendre (repartir de zéro)"),
+    ];
+
+    /// <summary>The layout of each file is kept when it is left (not with "never").</summary>
+    public bool RestoreLayout => ReopenLayout != LayoutRestore.Never;
+
+    /// <summary>
+    /// Asks whether to take back the last layout of a file (its description given); false = start from scratch.
+    /// Set by the window.
+    /// </summary>
+    public Func<string, bool>? AskReopenLayout { get; set; }
 
     // ---------------------------------------------------------------- capture
 
@@ -91,7 +108,10 @@ public partial class MainViewModel
                 XColumn = s.XColumn != DataSource.AutoX ? s.XColumn : null,
                 Import = s.ImportSettings,
                 Appended = s.Dataset.IsConcatenated ? s.Dataset.SourceFiles.Skip(1).ToList() : null,
+                Display = CaptureDisplay(s),
             }).ToList();
+        if (PrimarySource is { } opened)
+            config.FileDisplay = CaptureDisplay(opened);
         if (IsMeasuring || MeasureA is not null || IsMeasuringY)
         {
             int yGraph = MeasureYGraph is { } mg ? Graphs.IndexOf(mg) : -1;
@@ -164,7 +184,11 @@ public partial class MainViewModel
                 var fc = config.Files is { } files && i - 1 < files.Count ? files[i - 1] : null;
                 Sources[i].SetOffsetSilently(fc?.Offset is { } fo && double.IsFinite(fo) ? fo : 0);
                 Sources[i].SetXColumnSilently(fc?.XColumn);
+                ApplyDisplay(Sources[i], fc?.Display);
             }
+            if (PrimarySource is { } opened)
+                ApplyDisplay(opened, config.FileDisplay);
+            ApplyAutoLines(Channels); // the line of each file, now known
 
             // Names and units first: a formula may use a renamed curve.
             foreach (var cc in config.Curves)
@@ -317,6 +341,30 @@ public partial class MainViewModel
     }
 
     /// <summary>Loads the compared files of a configuration that are not loaded yet (session, project).</summary>
+    /// <summary>How the curves of a file are shown; null when everything is as by default.</summary>
+    private FileDisplayConfig? CaptureDisplay(DataSource source)
+    {
+        var display = new FileDisplayConfig
+        {
+            Alias = string.IsNullOrWhiteSpace(source.Alias) ? null : source.Alias.Trim(),
+            Hidden = source.IsHidden ? true : null,
+            // Always written for an added file: its default follows a setting, the project must not.
+            Colors = source.IsPrimary && source.Colors == FileColors.Own ? null : source.Colors.ToString(),
+            Color = source.Colors == FileColors.Single ? source.SingleColor : null,
+            Line = source.Line?.ToString(),
+        };
+        return display.IsEmpty ? null : display;
+    }
+
+    private void ApplyDisplay(DataSource source, FileDisplayConfig? display)
+    {
+        var colors = Enum.TryParse<FileColors>(display?.Colors, out var c) ? c
+            : source.IsPrimary ? FileColors.Own
+            : CompareSameColor ? FileColors.Reference : FileColors.Own; // projects written before the files window
+        CurveLine? line = Enum.TryParse<CurveLine>(display?.Line, out var l) ? l : null;
+        source.SetDisplaySilently(display?.Alias, display?.Hidden == true, colors, display?.Color, line);
+    }
+
     private async Task LoadConfigFilesAsync(ViewConfiguration config)
     {
         if (config.Files is not { Count: > 0 } files)
@@ -395,6 +443,12 @@ public partial class MainViewModel
     {
         if (!RestoreLayout || SessionStore.TryLoad(paths) is not { } session)
             return;
+        if (ReopenLayout == LayoutRestore.Ask && DescribeSession(session) is { } description
+            && AskReopenLayout is { } ask && !ask(description))
+        {
+            StatusText += L.T(" — mise en page précédente non reprise");
+            return;
+        }
         string status = L.T(" — mise en page précédente retrouvée");
         string loaded = StatusText;
         if (session.Files is { Count: > 0 })
@@ -405,6 +459,27 @@ public partial class MainViewModel
         }
         ApplyConfiguration(session, restoreView: true);
         StatusText = loaded + status;
+    }
+
+    /// <summary>What a remembered layout holds (curves, files, computed curves, annotations); null when nothing worth asking.</summary>
+    private static string? DescribeSession(ViewConfiguration session)
+    {
+        int curves = session.Curves.Count(c => c.Plotted);
+        int files = session.Files?.Count ?? 0;
+        int computed = session.Computed.Count;
+        int annotations = session.Annotations?.Count ?? 0;
+        if (curves == 0 && files == 0 && computed == 0 && annotations == 0)
+            return null;
+        var lines = new List<string>();
+        if (curves > 0)
+            lines.Add(L.F("• {0} courbe(s) tracée(s) dans {1} graphe(s)", curves, Math.Max(1, session.Graphs.Count)));
+        if (files > 0)
+            lines.Add(L.F("• fichiers ajoutés : {0}", string.Join(", ", session.Files!.Select(f => Path.GetFileName(f.Path)))));
+        if (computed > 0)
+            lines.Add(L.F("• {0} courbe(s) calculée(s)", computed));
+        if (annotations > 0)
+            lines.Add(L.F("• {0} annotation(s)", annotations));
+        return string.Join("\n", lines);
     }
 
     // ---------------------------------------------------------------- projects
@@ -792,7 +867,7 @@ public partial class MainViewModel
                 {
                     try
                     {
-                        columns.Add(new ExportColumn(Header(item.Channel) + " — " + other.Name, ReadOnTimeOf(item, source, time, previous: false)));
+                        columns.Add(new ExportColumn(Header(item.Channel) + " — " + other.DisplayName, ReadOnTimeOf(item, source, time, previous: false)));
                     }
                     catch (ArgumentException)
                     {

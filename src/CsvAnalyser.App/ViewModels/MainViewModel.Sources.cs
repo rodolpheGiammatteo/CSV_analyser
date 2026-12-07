@@ -28,18 +28,60 @@ public partial class MainViewModel
     [ObservableProperty]
     private bool _compareSameColor;
 
+    /// <summary>
+    /// The default of the files added from now on, and a shortcut for those already there: every added file not in
+    /// <see cref="FileColors.Single"/> takes the colors of the reference (on) or its own (off).
+    /// </summary>
     partial void OnCompareSameColorChanged(bool value)
     {
         _settings.CompareSameColor = value;
         _settings.Save();
-        if (HasSeveralFiles)
+        foreach (var source in Sources.Skip(1).Where(s => s.Colors != FileColors.Single))
+            source.Colors = value ? FileColors.Reference : FileColors.Own;
+    }
+
+    /// <summary>A short name, the hidden state, the colors or the line of a file changed (files window, curve list).</summary>
+    private void OnSourceDisplayChanged(DataSource source, string property)
+    {
+        var items = Channels.Where(c => (c.Source ?? PrimarySource) == source).ToList();
+        switch (property)
         {
-            foreach (var item in PlottedChannels.Where(c => c.IsCompared && !c.IsColorCustom))
-                item.Color = CompareColor(item) ?? item.Color;
-            ApplyAutoLines(Channels.Where(c => c.IsCompared));
-            RaisePlotChanged(PlotChange.Appearance);
+            case nameof(DataSource.Alias):
+                foreach (var item in items)
+                    item.RefreshSourceLabel();
+                RaisePlotChanged(PlotChange.Sources); // legends
+                break;
+            case nameof(DataSource.IsHidden):
+                RefreshCursorGroups();
+                RaisePlotChanged(PlotChange.Sources);
+                if (IsMeasuring)
+                    ScheduleMeasurements();
+                break;
+            case nameof(DataSource.Colors) or nameof(DataSource.SingleColor):
+                // Its curves, and those of the files that follow its colors.
+                var recolor = items.Concat(source.IsPrimary
+                    ? Channels.Where(c => c.Source is { IsPrimary: false, Colors: FileColors.Reference })
+                    : []).Where(c => c.IsPlotted && !c.IsColorCustom).ToList();
+                foreach (var item in recolor)
+                    item.Color = CompareColor(item) ?? NextColor(except: item);
+                ApplyAutoLines(items);
+                RaisePlotChanged(PlotChange.Appearance);
+                break;
+            case nameof(DataSource.Line):
+                ApplyAutoLines(items);
+                RaisePlotChanged(PlotChange.Appearance);
+                break;
         }
     }
+
+    /// <summary>Asks the window to open the files window (one at a time, not modal).</summary>
+    public event EventHandler? ManageFilesRequested;
+
+    [RelayCommand(CanExecute = nameof(CanAddCompareFile))]
+    private void ManageFiles() => ManageFilesRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>The curve is drawn: its file is not hidden.</summary>
+    public static bool IsShown(ChannelItemViewModel item) => item.Source is not { IsHidden: true };
 
     /// <summary>The X values of a curve: its file's X for the chosen X axis, offset included.</summary>
     public double[] XValuesFor(ChannelItemViewModel item) =>
@@ -54,8 +96,9 @@ public partial class MainViewModel
     /// colors of the opened file), else a solid line. Set on the curve itself, so its settings show what is drawn.
     /// </summary>
     public CurveLine DefaultLine(ChannelItemViewModel item) =>
-        CompareSameColor && item.IsCompared
-            ? (item.Source!.Index % 3) switch { 1 => CurveLine.Dashed, 2 => CurveLine.Dotted, _ => CurveLine.DenselyDashed }
+        (item.Source ?? PrimarySource)?.Line is { } chosen ? chosen
+        : item.Source is { IsPrimary: false, Colors: FileColors.Reference } source
+            ? (source.Index % 3) switch { 1 => CurveLine.Dashed, 2 => CurveLine.Dotted, _ => CurveLine.DenselyDashed }
             : CurveLine.Solid;
 
     /// <summary>The curves whose line style nobody chose follow the automatic one again.</summary>
@@ -69,10 +112,16 @@ public partial class MainViewModel
         }
     }
 
-    /// <summary>With <see cref="CompareSameColor"/>: the color of the same column of the opened file.</summary>
+    /// <summary>
+    /// The color its file gives to a curve: the single color of the file, or the color of the same column of the
+    /// opened file (<see cref="FileColors.Reference"/>); null = the next color of the palette.
+    /// </summary>
     private ScottPlot.Color? CompareColor(ChannelItemViewModel item)
     {
-        if (!CompareSameColor || !item.IsCompared)
+        var source = item.Source ?? PrimarySource;
+        if (source is { Colors: FileColors.Single })
+            return ScottPlot.Color.FromHex(source.SingleColor);
+        if (source is not { Colors: FileColors.Reference, IsPrimary: false })
             return null;
         var twin = Channels.FirstOrDefault(c => c.Source == PrimarySource && !c.IsComputed && c.Channel.SourceName == item.Channel.SourceName);
         return twin is { IsPlotted: true } || twin is { IsColorCustom: true } ? twin.Color : null;
@@ -82,7 +131,7 @@ public partial class MainViewModel
     private DataSource ResetSources(Dataset dataset)
     {
         Sources.Clear();
-        var primary = new DataSource(dataset, 0, OnSourceOffsetChanged);
+        var primary = new DataSource(dataset, 0, OnSourceOffsetChanged, OnSourceDisplayChanged);
         Sources.Add(primary);
         UpdateSourceDisplay();
         return primary;
@@ -147,8 +196,9 @@ public partial class MainViewModel
             }
             // Both files dated: the compared one sits at its real time on the time axis.
             double timeShift = PrimarySource?.Dataset.Time?.Origin is { } p && dataset.Time?.Origin is { } o ? (o - p).TotalSeconds : 0;
-            var source = new DataSource(dataset, Sources.Count, OnSourceOffsetChanged) { TimeShift = timeShift, ImportSettings = import };
+            var source = new DataSource(dataset, Sources.Count, OnSourceOffsetChanged, OnSourceDisplayChanged) { TimeShift = timeShift, ImportSettings = import };
             source.SetOffsetSilently(offset);
+            source.SetDisplaySilently(null, false, CompareSameColor ? FileColors.Reference : FileColors.Own, null, null);
             Sources.Add(source);
             var added = dataset.Channels.Select(channel => new ChannelItemViewModel(channel, this) { Source = source }).ToList();
             foreach (var item in added)
@@ -245,6 +295,7 @@ public partial class MainViewModel
             ChannelsView.GroupDescriptions.Clear();
         OnPropertyChanged(nameof(HasSeveralFiles));
         AddCompareFileCommand.NotifyCanExecuteChanged();
+        ManageFilesCommand.NotifyCanExecuteChanged();
         RefreshCursorGroups();
     }
 

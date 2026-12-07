@@ -13,15 +13,18 @@ namespace CsvAnalyser.App.ViewModels;
 public sealed partial class DataSource : ObservableObject
 {
     private readonly Action<DataSource> _offsetChanged;
+    private readonly Action<DataSource, string>? _displayChanged;
+    private bool _silent;
     private (double[] Raw, double Offset, double[] Shifted)? _shifted;
     private double[]? _rows;
     private IReadOnlyList<Channel> _computed = [];
 
-    public DataSource(Dataset dataset, int index, Action<DataSource> offsetChanged)
+    public DataSource(Dataset dataset, int index, Action<DataSource> offsetChanged, Action<DataSource, string>? displayChanged = null)
     {
         Dataset = dataset;
         Index = index;
         _offsetChanged = offsetChanged;
+        _displayChanged = displayChanged;
     }
 
     public Dataset Dataset { get; }
@@ -36,7 +39,110 @@ public sealed partial class DataSource : ObservableObject
     /// <summary>How an added file was read when not automatically (import assistant); kept in projects and sessions.</summary>
     public CsvAnalyser.Core.Import.ImportSettings? ImportSettings { get; init; }
 
+    /// <summary>The file name without extension: the key of "[column — file]" in formulas (never the short name).</summary>
     public string Name => Path.GetFileNameWithoutExtension(Dataset.FilePath);
+
+    /// <summary>Short name typed in the files window (shown after its curves); empty = the file name.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayName), nameof(Suffix))]
+    private string _alias = "";
+
+    partial void OnAliasChanged(string value) => NotifyDisplay(nameof(Alias));
+
+    /// <summary>The short name, else the file name.</summary>
+    public string DisplayName => string.IsNullOrWhiteSpace(Alias) ? Name : Alias.Trim();
+
+    /// <summary>Its curves are not drawn for the moment (they stay ticked, in their graphs).</summary>
+    [ObservableProperty]
+    private bool _isHidden;
+
+    partial void OnIsHiddenChanged(bool value) => NotifyDisplay(nameof(IsHidden));
+
+    /// <summary>Colors of its curves whose color was not chosen one by one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSingleColor))]
+    private FileColors _colors;
+
+    partial void OnColorsChanged(FileColors value) => NotifyDisplay(nameof(Colors));
+
+    public bool IsSingleColor => Colors == FileColors.Single;
+
+    /// <summary>The color of <see cref="FileColors.Single"/>, "#RRGGBB".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SingleBrush))]
+    private string _singleColor = "#1F77B4";
+
+    partial void OnSingleColorChanged(string value) => NotifyDisplay(nameof(SingleColor));
+
+    public System.Windows.Media.Brush SingleBrush =>
+        (System.Windows.Media.Brush?)new System.Windows.Media.BrushConverter().ConvertFromString(SingleColor) ?? System.Windows.Media.Brushes.Gray;
+
+    /// <summary>Line of its curves whose line was not chosen one by one; null = automatic.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LineSetting))]
+    private CurveLine? _line;
+
+    partial void OnLineChanged(CurveLine? value) => NotifyDisplay(nameof(Line));
+
+    /// <summary><see cref="Line"/> for the list of the files window: <see cref="CurveLine.None"/> stands for automatic.</summary>
+    public CurveLine LineSetting
+    {
+        get => Line ?? CurveLine.None;
+        set => Line = value == CurveLine.None ? null : value;
+    }
+
+    /// <summary>The choices of <see cref="Colors"/> (the opened file has no reference to follow).</summary>
+    public IReadOnlyList<StyleChoice<FileColors>> ColorChoices => IsPrimary
+        ? [new(FileColors.Own, "Couleurs automatiques"), new(FileColors.Single, "Une seule couleur")]
+        : [new(FileColors.Own, "Couleurs automatiques"), new(FileColors.Reference, "Mêmes couleurs que la référence"), new(FileColors.Single, "Une seule couleur")];
+
+    /// <summary>The choices of <see cref="LineSetting"/>: automatic, then the line styles.</summary>
+    public static IReadOnlyList<StyleChoice<CurveLine>> LineChoices { get; } =
+    [
+        new(CurveLine.None, "Trait automatique"),
+        .. CurveStyleChoices.Lines.Where(l => l.Value != CurveLine.None),
+    ];
+
+    /// <summary>The files of this recording (several when put end to end), with their rows and start.</summary>
+    public IReadOnlyList<(string File, int Rows, DateTime? Start)> Parts()
+    {
+        var ds = Dataset;
+        var result = new List<(string, int, DateTime?)>();
+        for (int i = 0; i < ds.SourceFiles.Count; i++)
+        {
+            int start = i < ds.PartStarts.Count ? ds.PartStarts[i] : 0;
+            int end = i + 1 < ds.PartStarts.Count ? ds.PartStarts[i + 1] - 1 : ds.RowCount; // an empty row separates two files
+            DateTime? at = ds.Time is { Origin: { } origin, Channel: var time } && start < time.Values.Length && double.IsFinite(time.Values[start])
+                ? origin.AddSeconds(time.Values[start])
+                : null;
+            result.Add((ds.SourceFiles[i], end - start, at));
+        }
+        return result;
+    }
+
+    private void NotifyDisplay(string property)
+    {
+        if (!_silent)
+            _displayChanged?.Invoke(this, property);
+    }
+
+    /// <summary>Restores how it is shown (project, session, undo) without asking for a redraw.</summary>
+    public void SetDisplaySilently(string? alias, bool hidden, FileColors colors, string? color, CurveLine? line)
+    {
+        _silent = true;
+        try
+        {
+            Alias = alias ?? "";
+            IsHidden = hidden;
+            Colors = IsPrimary && colors == FileColors.Reference ? FileColors.Own : colors;
+            SingleColor = color is { Length: 7 } && color[0] == '#' ? color : "#1F77B4";
+            Line = line;
+        }
+        finally
+        {
+            _silent = false;
+        }
+    }
 
     /// <summary>Several files are loaded: the curves show their file name.</summary>
     [ObservableProperty]
@@ -44,7 +150,7 @@ public sealed partial class DataSource : ObservableObject
     private bool _showName;
 
     /// <summary>" — essai 2" after the curve names when several files are loaded, else nothing.</summary>
-    public string Suffix => ShowName ? " — " + Name : "";
+    public string Suffix => ShowName ? " — " + DisplayName : "";
 
     /// <summary>Added to every X value of this file (in the unit of the X axis), to line it up with the others.</summary>
     [ObservableProperty]
@@ -198,4 +304,17 @@ public sealed partial class DataSource : ObservableObject
         }
         return _rows;
     }
+}
+
+/// <summary>Colors of the curves of a file whose color was not chosen one by one.</summary>
+public enum FileColors
+{
+    /// <summary>The next colors of the palette, like any curve.</summary>
+    Own,
+
+    /// <summary>The color of the same column of the opened file (each file then has its own line pattern).</summary>
+    Reference,
+
+    /// <summary>One color for every curve of the file.</summary>
+    Single,
 }

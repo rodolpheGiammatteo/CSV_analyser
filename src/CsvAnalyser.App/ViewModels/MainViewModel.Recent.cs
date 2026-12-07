@@ -97,3 +97,14 @@ public partial class MainViewModel
         new(4, "× 4"),
     ];
 }
+
+/// <summary>Reopening a file whose layout was remembered.</summary>
+public enum LayoutRestore
+{
+    /// <summary>A question: take it back, or start from scratch.</summary>
+    Ask,
+
+    Always,
+
+    Never,
+}

@@ -32,8 +32,11 @@ public sealed class AppSettings
 
     public bool ShowCursorLabels { get; set; }
 
-    /// <summary>Reopening a file restores the layout it had when it was left.</summary>
+    /// <summary>Reopening a file restores the layout it had when it was left (kept for older settings files).</summary>
     public bool RestoreLayout { get; set; } = true;
+
+    /// <summary>Reopening a file: ask whether to take its last layout back, always do, or never (null = from <see cref="RestoreLayout"/>).</summary>
+    public CsvAnalyser.App.ViewModels.LayoutRestore? ReopenLayout { get; set; }
 
     public string? LastConfigDirectory { get; set; }
 
@@ -62,6 +65,17 @@ public sealed class AppSettings
     public double? AxesWindowHeight { get; set; }
 
     public bool AxesWindowMaximized { get; set; }
+
+    /// <summary>Placement of the files window (it may live on a second screen).</summary>
+    public double? FilesWindowLeft { get; set; }
+
+    public double? FilesWindowTop { get; set; }
+
+    public double? FilesWindowWidth { get; set; }
+
+    public double? FilesWindowHeight { get; set; }
+
+    public bool FilesWindowMaximized { get; set; }
 
     /// <summary>Width of the curve list column.</summary>
     public double? CurveListWidth { get; set; }

@@ -124,10 +124,13 @@
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource CardTitle}" Text="Fichiers" />
-                                <CheckBox Margin="0,8,0,0"
-                                          Content="Retrouver la mise en page en rouvrant un fichier"
-                                          ToolTip="Graphes, courbes, réglages et zoom de chaque fichier sont mémorisés quand on le quitte"
-                                          IsChecked="{Binding RestoreLayout}" />
+                                <TextBlock Style="{StaticResource Hint}"
+                                           Text="Graphes, courbes, fichiers ajoutés, réglages et zoom de chaque fichier sont mémorisés quand on le quitte. En le rouvrant, cette mise en page :" />
+                                <ComboBox Margin="0,8,0,0" HorizontalAlignment="Left" MinWidth="320"
+                                          ItemsSource="{x:Static vm:MainViewModel.ReopenLayoutChoices}"
+                                          SelectedValuePath="Value"
+                                          DisplayMemberPath="Label"
+                                          SelectedValue="{Binding ReopenLayout}" />
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}">

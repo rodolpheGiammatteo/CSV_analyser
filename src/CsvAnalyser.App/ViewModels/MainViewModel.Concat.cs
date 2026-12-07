@@ -182,6 +182,43 @@ public partial class MainViewModel
         StatusText = L.F("{0} retiré de la suite.", Path.GetFileName(part.File));
     }
 
+    /// <summary>A file of a recording moved to another one (<see cref="Target"/>: its index), or on its own (-1).</summary>
+    public sealed record PartMove(ChainPart Part, int Target);
+
+    /// <summary>
+    /// Moves one file: to the end of another recording (put end to end with it, in the order of their start), or out
+    /// of its recording as a separate one. A file alone joining another recording leaves with its curves; the opened
+    /// file alone stays (it is the reference). Everything is read again; the undo history restarts.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanAddCompareFile))]
+    private async Task MovePartAsync(PartMove? move)
+    {
+        if (move is null || Dataset is null || IsLoading || !Sources.Contains(move.Part.Source))
+            return;
+        var source = move.Part.Source;
+        int from = source.Index, target = move.Target;
+        bool alone = !source.Dataset.IsConcatenated;
+        if (target == from || target >= Sources.Count || (alone && (source.IsPrimary || target < 0)))
+            return;
+        string file = move.Part.File;
+        if (alone)
+        {
+            RemoveSource(source);
+            if (target > from)
+                target--;
+        }
+        else
+        {
+            await RemoveFromChainAsync(move.Part);
+            if (Sources.Count <= Math.Max(from, target))
+                return; // a file could not be read again
+        }
+        if (target < 0)
+            await AddCompareFileAsync(file);
+        else
+            await AppendFilesAsync([file], Sources[target]);
+    }
+
     /// <summary>
     /// Annotations are anchored to rows (notes on an added file to its rows): those of file <paramref name="index"/>
     /// follow their samples into its new parts; one on a file that left is dropped.

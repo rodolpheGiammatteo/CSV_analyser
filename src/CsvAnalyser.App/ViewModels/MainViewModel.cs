@@ -114,7 +114,8 @@ public partial class MainViewModel : ObservableObject, IChannelHost
         _graphSpacing = double.IsFinite(settings.GraphSpacing) ? Math.Clamp(settings.GraphSpacing, 0, 1) : 1;
         _cursorPanelPlacement = Enum.IsDefined(settings.CursorPanel) ? settings.CursorPanel : CursorPanelPlacement.Left;
         _showCursorLabels = settings.ShowCursorLabels;
-        _restoreLayout = settings.RestoreLayout;
+        _reopenLayout = settings.ReopenLayout is { } reopen && Enum.IsDefined(reopen) ? reopen
+            : settings.RestoreLayout ? LayoutRestore.Ask : LayoutRestore.Never;
         _leftDragZooms = settings.LeftDragZooms;
         _xAxisPlacement = Enum.IsDefined(settings.XAxisPlacement) ? settings.XAxisPlacement : XAxisPlacement.Bottom;
         _checkUpdatesAtStartup = settings.CheckUpdatesAtStartup;
@@ -452,10 +453,15 @@ public partial class MainViewModel : ObservableObject, IChannelHost
     public IReadOnlyList<GraphSpec> BuildLayout() => GraphLayout.Build(Graphs, PlottedChannels);
 
     /// <summary>The graphs drawn: <see cref="BuildLayout"/> without the hidden ones.</summary>
-    public IReadOnlyList<GraphSpec> BuildPlotLayout() => GraphLayout.Build(VisibleGraphs, PlottedChannels);
+    public IReadOnlyList<GraphSpec> BuildPlotLayout() => GraphLayout.Build(VisibleGraphs, PlottedChannels.Where(IsShown));
 
-    /// <summary>The graphs not hidden, in order (the plot's graph indexes refer to this list).</summary>
-    public IReadOnlyList<GraphViewModel> VisibleGraphs => Graphs.Where(g => !g.IsHidden).ToList();
+    /// <summary>
+    /// The graphs not hidden, in order (the plot's graph indexes refer to this list); a graph whose curves all belong
+    /// to hidden files is left out too.
+    /// </summary>
+    public IReadOnlyList<GraphViewModel> VisibleGraphs => Graphs
+        .Where(g => !g.IsHidden && (PlottedChannels.All(c => c.Graph != g) || PlottedChannels.Any(c => c.Graph == g && IsShown(c))))
+        .ToList();
 
     private GraphViewModel NewGraph() => new(
         ++_nextGraphId,
@@ -475,7 +481,7 @@ public partial class MainViewModel : ObservableObject, IChannelHost
         var visible = VisibleGraphs;
         foreach (var graph in visible)
         {
-            var curves = PlottedChannels.Where(c => c.Graph == graph).ToList();
+            var curves = PlottedChannels.Where(c => c.Graph == graph && IsShown(c)).ToList();
             if (curves.Count > 0)
                 CursorGroups.Add(new CursorGroup(graph, curves, ShowTitle: visible.Count > 1));
         }

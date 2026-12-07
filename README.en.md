@@ -65,7 +65,7 @@ I am quite happy with this first version. I hope it can help other people who al
 - The layout of each file comes back automatically when it is reopened.
 - **Projects** (`.json`): the CSV file and its whole layout, reopened with a double-click.
 - **Reusable configurations**: the same layout applied to another recording with the same columns.
-- **Compare files** on the same graphs, or open files **end to end** (a recording stopped then resumed).
+- **Compare files** on the same graphs, or open files **end to end** (a recording stopped then resumed); the **Files** window manages them: short name, display, colors, line, offset, files appended or separated by drag and drop.
 - **CSV export** of all or part of the data (visible zone, between the cursors), computed curves included.
 
 ### And also

@@ -310,6 +310,9 @@
                                                           IsCheckable="True"
                                                           ToolTip="Une colonne tracée pour plusieurs fichiers garde la couleur du premier fichier ; chaque fichier a son type de trait"
                                                           IsChecked="{Binding PlacementTarget.Tag.CompareSameColor, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                                <MenuItem Header="Gérer les fichiers…"
+                                                          Icon="{ui:SymbolIcon DocumentMultiple20}"
+                                                          Command="{Binding PlacementTarget.Tag.ManageFilesCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                                 <MenuItem Header="Retirer ce fichier"
                                                           Icon="{ui:SymbolIcon Dismiss20}"
                                                           Command="{Binding PlacementTarget.Tag.RemoveSourceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
@@ -318,15 +321,31 @@
                                             </ContextMenu>
                                         </Border.ContextMenu>
                                         <DockPanel>
-                                            <ui:Button DockPanel.Dock="Right" VerticalAlignment="Top" Padding="4"
-                                                       Icon="{ui:SymbolIcon Dismiss16}"
-                                                       ToolTip="Retirer ce fichier de la comparaison"
-                                                       Command="{Binding DataContext.RemoveSourceCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                                       CommandParameter="{Binding Name}"
-                                                       Visibility="{Binding Name.IsPrimary, Converter={StaticResource InverseBoolToVisibility}}" />
+                                            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Top" Orientation="Horizontal">
+                                                <ui:Button Padding="4" Appearance="Transparent" BorderThickness="0"
+                                                           Icon="{ui:SymbolIcon Eye16}"
+                                                           ToolTip="Cacher les courbes de ce fichier pour le moment"
+                                                           Visibility="{Binding Name.IsHidden, Converter={StaticResource InverseBoolToVisibility}}"
+                                                           Click="OnToggleSourceHidden" />
+                                                <ui:Button Padding="4" Appearance="Transparent" BorderThickness="0" Foreground="#D13438"
+                                                           Icon="{ui:SymbolIcon EyeOff16}"
+                                                           ToolTip="Courbes cachées : cliquer pour les afficher de nouveau"
+                                                           Visibility="{Binding Name.IsHidden, Converter={StaticResource BoolToVisibility}}"
+                                                           Click="OnToggleSourceHidden" />
+                                                <ui:Button Padding="4" Appearance="Transparent" BorderThickness="0"
+                                                           Icon="{ui:SymbolIcon Settings16}"
+                                                           ToolTip="Gérer les fichiers : nom court, couleurs, axe X, fichiers bout à bout…"
+                                                           Command="{Binding DataContext.ManageFilesCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+                                                <ui:Button Padding="4" Appearance="Transparent" BorderThickness="0"
+                                                           Icon="{ui:SymbolIcon Dismiss16}"
+                                                           ToolTip="Retirer ce fichier de la comparaison"
+                                                           Command="{Binding DataContext.RemoveSourceCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                           CommandParameter="{Binding Name}"
+                                                           Visibility="{Binding Name.IsPrimary, Converter={StaticResource InverseBoolToVisibility}}" />
+                                            </StackPanel>
                                             <StackPanel>
                                                 <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                                           Text="{Binding Name.Name}" ToolTip="{Binding Name.FilePath}" />
+                                                           Text="{Binding Name.DisplayName}" ToolTip="{Binding Name.FilePath}" />
                                                 <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
                                                     <TextBlock VerticalAlignment="Center" Margin="0,0,8,0"
                                                                Foreground="{DynamicResource AppSecondaryTextBrush}" Text="Décalage X" />
@@ -335,17 +354,6 @@
                                                              ToolTip="Ajouté à l'axe X de ce fichier, dans l'unité de l'axe X, pour l'aligner sur les autres (Entrée pour appliquer)"
                                                              KeyDown="OnOffsetKeyDown" />
                                                 </StackPanel>
-                                                <!-- Compared files only: which of its columns is its X (when its time is not recognized). -->
-                                                <DockPanel Margin="0,6,0,0"
-                                                           Visibility="{Binding Name.IsPrimary, Converter={StaticResource InverseBoolToVisibility}}">
-                                                    <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,8,0"
-                                                               Foreground="{DynamicResource AppSecondaryTextBrush}" Text="Axe X" />
-                                                    <ComboBox ItemsSource="{Binding Name.XChoices}"
-                                                              SelectedValuePath="Value"
-                                                              DisplayMemberPath="Label"
-                                                              SelectedValue="{Binding Name.XColumn}"
-                                                              ToolTip="La colonne de ce fichier qui sert d'axe X. Automatique : son temps pour l'axe du temps, sinon sa colonne de même nom que l'axe X choisi" />
-                                                </DockPanel>
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
@@ -702,6 +710,14 @@
                     <Canvas IsHitTestVisible="False">
                         <Border x:Name="DropHighlight" Visibility="Collapsed" CornerRadius="4" BorderThickness="2"
                                 BorderBrush="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                        <!-- A new graph inserted here (near the edge between two graphs, or above the first one) -->
+                        <Border x:Name="InsertBar" Visibility="Collapsed" Height="28" CornerRadius="6" BorderThickness="2"
+                                BorderBrush="{DynamicResource SystemAccentColorPrimaryBrush}"
+                                Background="{DynamicResource ApplicationBackgroundBrush}">
+                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource SystemAccentColorPrimaryBrush}"
+                                       Text="＋ Nouveau graphe ici" />
+                        </Border>
                     </Canvas>
                     <Border x:Name="NewGraphZone"
                             Height="44"
