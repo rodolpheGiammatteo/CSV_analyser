@@ -325,7 +325,7 @@
                                     <ui:Button DockPanel.Dock="Right"
                                                Content="Rechercher une mise à jour"
                                                Icon="{ui:SymbolIcon ArrowSync24}"
-                                               ToolTip="Consulte les versions publiées sur GitHub"
+                                               ToolTip="Consulte les versions publiées sur GitHub et installe la nouvelle"
                                                Command="{Binding CheckForUpdatesCommand}" />
                                     <TextBlock VerticalAlignment="Center" FontFamily="Consolas" Text="{Binding AppVersionText}" />
                                 </DockPanel>
@@ -333,11 +333,22 @@
                                           Content="Rechercher les mises à jour au démarrage"
                                           ToolTip="Une nouvelle version est signalée par un bouton vert dans la barre d'outils"
                                           IsChecked="{Binding CheckUpdatesAtStartup}" />
+                                <CheckBox Margin="24,6,0,0"
+                                          Content="Installer les mises à jour automatiquement"
+                                          ToolTip="La nouvelle version est téléchargée sans rien demander et démarre au prochain lancement"
+                                          IsEnabled="{Binding CheckUpdatesAtStartup}"
+                                          IsChecked="{Binding InstallUpdatesAutomatically}" />
                             </StackPanel>
                         </Border>
                         <TextBlock Margin="0,8,0,0" HorizontalAlignment="Center" FontSize="11" TextWrapping="Wrap" TextAlignment="Center"
                                    Foreground="{DynamicResource AppSecondaryTextBrush}"
                                    Text="CSV Analyser, développé par Rodolphe Giammatteo." />
+                        <ui:Button Margin="0,6,0,0" HorizontalAlignment="Center"
+                                   Appearance="Transparent"
+                                   Icon="{ui:SymbolIcon Open24}"
+                                   Content="Code source et versions sur GitHub"
+                                   ToolTip="https://github.com/rodolpheGiammatteo/CSV_analyser"
+                                   Click="OnOpenGitHub" />
                     </StackPanel>
                 </Grid>
             </ScrollViewer>

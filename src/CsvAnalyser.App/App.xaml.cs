@@ -13,6 +13,7 @@ public partial class App : Application
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandledException;
 
+        UpdateInstaller.DeleteOldCopyLater(); // the exe replaced by the last update
         var settings = AppSettings.Load();
         // Before any window or list is created: their texts are translated as they are built.
         Localization.Languages.Apply(settings.Language);

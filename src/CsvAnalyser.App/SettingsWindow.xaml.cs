@@ -45,6 +45,18 @@ public partial class SettingsWindow : FluentWindow
 
     private void OnClose(object sender, RoutedEventArgs e) => Close();
 
+    private void OnOpenGitHub(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Services.UpdateChecker.ProjectPage) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            System.Windows.MessageBox.Show(ex.Message, L.T("GitHub"), System.Windows.MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void OnShortcuts(object sender, RoutedEventArgs e)
     {
         if (Owner is MainWindow main)

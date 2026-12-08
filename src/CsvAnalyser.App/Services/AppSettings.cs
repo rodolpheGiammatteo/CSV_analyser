@@ -126,6 +126,9 @@ public sealed class AppSettings
     /// <summary>Look for a newer version on GitHub at startup (on by default; a settings file already saved keeps its value).</summary>
     public bool CheckUpdatesAtStartup { get; set; } = true;
 
+    /// <summary>A newer version found at startup is downloaded and installed without asking (it runs at the next start).</summary>
+    public bool InstallUpdatesAutomatically { get; set; }
+
     /// <summary>Compared files: same color for the same column, a line pattern per file.</summary>
     public bool CompareSameColor { get; set; } = true;
 

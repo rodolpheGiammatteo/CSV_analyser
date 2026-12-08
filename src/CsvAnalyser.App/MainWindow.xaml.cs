@@ -28,6 +28,7 @@ public partial class MainWindow : FluentWindow
         ApplyAppTheme();
         // Once the window is shown, so a slow network never delays the start.
         ContentRendered += async (_, _) => await viewModel.CheckUpdatesQuietlyAsync();
+        viewModel.RestartRequested += () => Dispatcher.BeginInvoke(Restart);
         viewModel.EditAnnotationRequested += (_, annotation) =>
             new AnnotationSettingsWindow(annotation, viewModel) { Owner = this }.ShowDialog();
         viewModel.EditChannelRequested += (_, item) =>
@@ -97,6 +98,12 @@ public partial class MainWindow : FluentWindow
         };
         viewModel.ComputedCurveRequested += (_, request) =>
             new ComputedCurveWindow(viewModel, new ComputedCurveViewModel(viewModel, request)) { Owner = this }.ShowDialog();
+        viewModel.FitRequested += (_, curve) =>
+        {
+            if (viewModel.Channels.Count == 0)
+                return;
+            new FitWindow(viewModel, curve) { Owner = this }.Show();
+        };
         viewModel.SpectrumRequested += (_, graph) =>
         {
             if (viewModel.PlottedChannels.Count == 0)
@@ -424,7 +431,7 @@ public partial class MainWindow : FluentWindow
             Restart();
     }
 
-    /// <summary>Closes (offering to save) and starts again on the same file: a new language applies.</summary>
+    /// <summary>Closes (offering to save) and starts again on the same file: a new language or a new version applies.</summary>
     private void Restart()
     {
         string? reopen = _viewModel.ProjectPath is { } project && !_viewModel.IsDirty ? project : _viewModel.Dataset?.FilePath;

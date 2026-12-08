@@ -120,6 +120,7 @@ public partial class MainViewModel : ObservableObject, IChannelHost
         _leftDragZooms = settings.LeftDragZooms;
         _xAxisPlacement = Enum.IsDefined(settings.XAxisPlacement) ? settings.XAxisPlacement : XAxisPlacement.Bottom;
         _checkUpdatesAtStartup = settings.CheckUpdatesAtStartup;
+        _installUpdatesAutomatically = settings.InstallUpdatesAutomatically;
         _compareSameColor = settings.CompareSameColor;
         ChannelsView = CollectionViewSource.GetDefaultView(Channels);
         ChannelsView.Filter = o => MatchesSearch((ChannelItemViewModel)o);

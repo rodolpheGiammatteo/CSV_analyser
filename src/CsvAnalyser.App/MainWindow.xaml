@@ -52,14 +52,14 @@
             </ui:TitleBar.Icon>
         </ui:TitleBar>
 
-        <!-- Barre d'outils : "Paramètres" à droite, le reste passe à la ligne si la fenêtre est étroite -->
+        <!-- Barre d'outils : "Paramètres" à droite, le reste passe à la ligne si la fenêtre est étroite (chaque ligne alignée à gauche : ToolbarWrapPanel) -->
         <DockPanel Grid.Row="1" Margin="12,4,12,10">
             <DockPanel.LayoutTransform>
                 <ScaleTransform ScaleX="{Binding UiScale}" ScaleY="{Binding UiScale}" />
             </DockPanel.LayoutTransform>
             <ui:Button DockPanel.Dock="Right"
                        VerticalAlignment="Top"
-                       Margin="8,0,0,0"
+                       Margin="8,2,0,2"
                        Content="Paramètres"
                        Icon="{ui:SymbolIcon Settings24}"
                        controls:ShortcutHint.Action="view.settings"
@@ -67,19 +67,19 @@
             <!-- Shown only when a newer version was found on GitHub -->
             <ui:Button DockPanel.Dock="Right"
                        VerticalAlignment="Top"
-                       Margin="8,0,0,0"
+                       Margin="8,2,0,2"
                        Appearance="Success"
                        Icon="{ui:SymbolIcon ArrowDownload24}"
                        Content="{Binding AvailableUpdateText}"
-                       ToolTip="Une nouvelle version est disponible : ouvrir sa page de téléchargement"
+                       ToolTip="Télécharge et installe la nouvelle version, puis redémarre"
                        Visibility="{Binding HasAvailableUpdate, Converter={StaticResource BoolToVisibility}}"
                        Command="{Binding OpenAvailableUpdateCommand}" />
-            <WrapPanel>
-                <WrapPanel.Resources>
+            <controls:ToolbarWrapPanel>
+                <controls:ToolbarWrapPanel.Resources>
                     <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
                         <Setter Property="Margin" Value="4,2,0,2" />
                     </Style>
-                </WrapPanel.Resources>
+                </controls:ToolbarWrapPanel.Resources>
                 <ui:Button x:Name="CurveListButton"
                            Margin="0,2,8,2"
                            Icon="{ui:SymbolIcon PanelLeftContract24}"
@@ -182,7 +182,7 @@
                 <ui:Button Margin="12,2,0,2"
                            Content="Calculs"
                            Icon="{ui:SymbolIcon MathFormula24}"
-                           ToolTip="Courbes calculées (formules, moyennes, filtres, dérivée, intégrale) et spectre FFT"
+                           ToolTip="Courbes calculées (formules, moyennes, filtres, dérivée, intégrale), spectre FFT et modélisation"
                            Click="OnOpenButtonMenu">
                     <ui:Button.ContextMenu>
                         <ContextMenu>
@@ -192,6 +192,9 @@
                             <MenuItem Header="Spectre (FFT)…" controls:ShortcutHint.Action="calc.spectrum"
                                       Icon="{ui:SymbolIcon DataHistogram24}"
                                       Command="{Binding ShowSpectrumCommand}" />
+                            <MenuItem Header="Modélisation (ajustement d'une courbe)…" controls:ShortcutHint.Action="calc.fit"
+                                      Icon="{ui:SymbolIcon DataTrending24}"
+                                      Command="{Binding ShowFitCommand}" />
                         </ContextMenu>
                     </ui:Button.ContextMenu>
                 </ui:Button>
@@ -238,7 +241,7 @@
                         </ContextMenu>
                     </ui:Button.ContextMenu>
                 </ui:Button>
-            </WrapPanel>
+            </controls:ToolbarWrapPanel>
         </DockPanel>
         <Grid x:Name="BodyGrid" Grid.Row="2" Margin="12,0,12,0">
             <Grid.ColumnDefinitions>
@@ -417,6 +420,10 @@
                                                   Tag="computedFrom"
                                                   Icon="{ui:SymbolIcon MathFormula24}"
                                                   Command="{Binding PlacementTarget.Tag.NewComputedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  CommandParameter="{Binding}" />
+                                        <MenuItem Header="Modéliser cette courbe…"
+                                                  Icon="{ui:SymbolIcon DataTrending24}"
+                                                  Command="{Binding PlacementTarget.Tag.ShowFitCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                   CommandParameter="{Binding}" />
                                         <MenuItem Header="Dupliquer"
                                                   Tag="duplicate"

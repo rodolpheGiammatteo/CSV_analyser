@@ -161,6 +161,7 @@ public partial class MainWindow
 
             new("calc.new", calc, "Nouvelle courbe calculée…", "", Cmd(vm.NewComputedCommand)),
             new("calc.spectrum", calc, "Spectre (FFT)…", "", Cmd(vm.ShowSpectrumCommand)),
+            new("calc.fit", calc, "Modélisation (ajustement d'une courbe)…", "", () => vm.ShowFitCommand.Execute(ActiveCurve())),
 
             new("measure.x", measure, "Mesures X (curseurs X1 et X2)", "Ctrl+M", Cmd(vm.ToggleMeasureCommand)),
             new("measure.y", measure, "Mesures Y (curseurs Y1 et Y2)", "Ctrl+Shift+M", Cmd(vm.ToggleMeasureYCommand)),

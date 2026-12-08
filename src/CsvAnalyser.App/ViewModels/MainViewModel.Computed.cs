@@ -17,6 +17,9 @@ public partial class MainViewModel
     /// <summary>Opens the spectrum window, for a graph's curves (null = the plotted curves).</summary>
     public event EventHandler<GraphViewModel?>? SpectrumRequested;
 
+    /// <summary>The fitting window is asked for, starting on that curve (or the first plotted one).</summary>
+    public event EventHandler<ChannelItemViewModel?>? FitRequested;
+
     public IEnumerable<ChannelItemViewModel> ComputedChannels => Channels.Where(c => c.IsComputed);
 
     [RelayCommand]
@@ -184,6 +187,15 @@ public partial class MainViewModel
     }
 
     [RelayCommand]
+    private void ShowFit(ChannelItemViewModel? curve)
+    {
+        if (Dataset is null)
+            ShowNeedsFile();
+        else
+            FitRequested?.Invoke(this, curve);
+    }
+
+    [RelayCommand]
     private void ShowSpectrum(GraphViewModel? graph)
     {
         if (Dataset is null)
@@ -220,6 +232,9 @@ public partial class MainViewModel
             ? time.Values
             : RowNumbers(ds);
     }
+
+    /// <summary><c>t</c> of formulas on that file (the fitting window uses it as X, so its model reads <c>t</c>).</summary>
+    public double[] FormulaTimeOf(DataSource source) => FormulaTime(source);
 
     private static double[] RowNumbers(Dataset ds) => Enumerable.Range(0, ds.RowCount).Select(i => (double)i).ToArray();
 
@@ -338,23 +353,39 @@ public partial class MainViewModel
 
     /// <summary>
     /// A file moved (its X offset): the computed curves that read other files are computed again, and those that use
-    /// them after them.
+    /// them.
     /// </summary>
-    private void RecomputeCrossFile()
+    private void RecomputeCrossFile() =>
+        Recompute(ComputedChannels.Where(c => UsesOtherFiles(c.Definition!)).ToList(), includeRoots: true);
+
+    /// <summary>
+    /// Computes again <paramref name="roots"/> (when <paramref name="includeRoots"/>) and every computed curve that uses
+    /// them, directly or through another one, each after the curves it uses whatever their order in the list.
+    /// </summary>
+    private void Recompute(IReadOnlyCollection<ChannelItemViewModel> roots, bool includeRoots)
     {
-        var changed = new List<ChannelItemViewModel>();
-        foreach (var item in ComputedChannels.ToList())
+        var computed = ComputedChannels.ToList();
+        var affected = new HashSet<ChannelItemViewModel>(roots);
+        for (bool grew = true; grew;)
+        {
+            grew = false;
+            foreach (var item in computed)
+                if (!affected.Contains(item) && affected.Any(a => UsesCurve(item.Definition!, a)))
+                    grew = affected.Add(item);
+        }
+        if (!includeRoots)
+            affected.ExceptWith(roots);
+        // The order is found before any replacement: UsesCurve compares with the items in the list.
+        var order = InDependencyOrder(computed.Where(affected.Contains).ToList(), (a, b) => UsesCurve(a.Definition!, b));
+        foreach (var item in order)
         {
             var def = item.Definition!;
-            if (!UsesOtherFiles(def) && !changed.Any(c => UsesCurve(def, c)))
-                continue;
             try
             {
                 var replacement = CreateComputedItem(def, ComputeValues(def));
                 replacement.Channel.DisplayName = item.Name;
                 replacement.Channel.Unit = item.Unit;
                 ReplaceItem(item, replacement);
-                changed.Add(replacement);
             }
             catch (Exception ex) when (ex is FormulaException or InvalidOperationException or ArgumentException)
             {
@@ -363,11 +394,34 @@ public partial class MainViewModel
         }
     }
 
-    private bool UsesCurve(ComputedCurveConfig def, ChannelItemViewModel item)
+    /// <summary>
+    /// <paramref name="items"/> reordered so that each one comes after those it uses (<paramref name="uses"/>(a, b): a
+    /// uses b); otherwise in their order. A loop (never created) keeps the list order.
+    /// </summary>
+    internal static List<T> InDependencyOrder<T>(IReadOnlyList<T> items, Func<T, T, bool> uses)
     {
-        var inputs = def.Kind == ComputedCurveConfig.Formula
+        var remaining = items.ToList();
+        var ordered = new List<T>(items.Count);
+        while (remaining.Count > 0)
+        {
+            int next = remaining.FindIndex(a => !remaining.Any(b => !ReferenceEquals(a, b) && uses(a, b)));
+            if (next < 0)
+                next = 0;
+            ordered.Add(remaining[next]);
+            remaining.RemoveAt(next);
+        }
+        return ordered;
+    }
+
+    /// <summary>Names of the curves a definition reads (formula variables, filtered curve, variable curve).</summary>
+    private static IReadOnlyList<string> InputsOf(ComputedCurveConfig def) =>
+        def.Kind == ComputedCurveConfig.Formula
             ? TryVariables(def.Expression)
             : [def.Source ?? "", def.Variable is { Length: > 0 } v && v != ComputedCurveConfig.VariableRows ? v : ""];
+
+    private bool UsesCurve(ComputedCurveConfig def, ChannelItemViewModel item)
+    {
+        var inputs = InputsOf(def);
         DataSource source;
         try
         {
@@ -601,29 +655,8 @@ public partial class MainViewModel
         RaisePlotChanged(PlotChange.Curves);
     }
 
-    /// <summary>After an edit, the computed curves defined later are computed again (they may use the edited one).</summary>
-    private void RecomputeDependents(ChannelItemViewModel edited)
-    {
-        bool after = false;
-        foreach (var item in ComputedChannels.ToList())
-        {
-            if (item == edited)
-            {
-                after = true;
-                continue;
-            }
-            if (!after)
-                continue;
-            try
-            {
-                ReplaceItem(item, CreateComputedItem(item.Definition!, ComputeValues(item.Definition!)));
-            }
-            catch (Exception ex) when (ex is FormulaException or InvalidOperationException or ArgumentException)
-            {
-                StatusText = L.F("« {0} » n'a pas pu être recalculée : {1}", item.Name, ex.Message);
-            }
-        }
-    }
+    /// <summary>After an edit, the computed curves that use the edited one (directly or not) are computed again.</summary>
+    private void RecomputeDependents(ChannelItemViewModel edited) => Recompute([edited], includeRoots: false);
 
     /// <summary>Configurations: removes the computed curves, then creates those of the configuration. Returns the errors.</summary>
     private List<string> RebuildComputed(IReadOnlyList<ComputedCurveConfig> definitions)
@@ -653,7 +686,18 @@ public partial class MainViewModel
         }
         var errors = new List<string>();
         bool recomputed = false; // a later curve may use one that was recomputed: recompute the rest too
-        foreach (var def in definitions)
+        // Each one after the curves it uses (a curve may have been edited to read one listed below it), put back at
+        // its place in the list.
+        var position = definitions.Select((d, i) => (d, i)).ToDictionary(p => p.d, p => p.i, ReferenceEqualityComparer.Instance);
+        var placed = new List<int>();
+        void Insert(ComputedCurveConfig def, ChannelItemViewModel item)
+        {
+            int at = placed.Count(i => i < position[def]);
+            placed.Add(position[def]);
+            Channels.Insert(at, item);
+        }
+        var order = InDependencyOrder(definitions, (a, b) => InputsOf(a).Contains(b.Name));
+        foreach (var def in order)
         {
             if (Channels.Any(c => c.Channel.SourceName == def.Name))
             {
@@ -663,13 +707,13 @@ public partial class MainViewModel
             // A curve that reads other files depends on their offsets, which the configuration may have changed.
             if (!recomputed && !UsesOtherFiles(def) && previous.Remove(Key(def), out var kept))
             {
-                Channels.Insert(ComputedChannels.Count(), kept);
+                Insert(def, kept);
                 continue;
             }
             recomputed = true;
             try
             {
-                Channels.Insert(ComputedChannels.Count(), CreateComputedItem(def, ComputeValues(def)));
+                Insert(def, CreateComputedItem(def, ComputeValues(def)));
             }
             catch (Exception ex) when (ex is FormulaException or InvalidOperationException or ArgumentException)
             {
