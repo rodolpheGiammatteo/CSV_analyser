@@ -38,6 +38,12 @@ public sealed class AppSettings
     /// <summary>Reopening a file: ask whether to take its last layout back, always do, or never (null = from <see cref="RestoreLayout"/>).</summary>
     public CsvAnalyser.App.ViewModels.LayoutRestore? ReopenLayout { get; set; }
 
+    /// <summary>Split view: one plot, two side by side, or an overview above a magnified view.</summary>
+    public CsvAnalyser.App.ViewModels.PlotSplit SplitMode { get; set; }
+
+    /// <summary>Share of the second view (side by side) or of the overview (above), 0.1–0.9.</summary>
+    public double SplitRatio { get; set; }
+
     public string? LastConfigDirectory { get; set; }
 
     public string? ExportDelimiter { get; set; }

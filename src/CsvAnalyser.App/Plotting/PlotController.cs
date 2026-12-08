@@ -99,14 +99,19 @@ public sealed partial class PlotController : IPlotView
         public bool IsTop { get; set; }
     }
 
-    public PlotController(WpfPlot view, MainViewModel vm)
+    public PlotController(WpfPlot view, MainViewModel vm, PlotRole role = PlotRole.Main)
     {
         _view = view;
         _vm = vm;
+        _role = role;
         _paddingMatcher = new PaddingMatcher(this);
         _vm.PlotChanged += OnPlotChanged;
-        _vm.CurrentAxisRange = GetCurrentAxisRange;
-        _vm.PlotView = this;
+        if (role == PlotRole.Main)
+        {
+            // The second view of a split never takes these over.
+            _vm.CurrentAxisRange = GetCurrentAxisRange;
+            _vm.PlotView = this;
+        }
         _view.MouseMove += OnMouseMove;
         _view.MouseLeave += (_, _) => HideCursor();
         _view.Loaded += (_, _) => UpdateScale();
@@ -174,10 +179,13 @@ public sealed partial class PlotController : IPlotView
                 menu.AddSeparator();
             }
             AddAnnotationMenuItems(menu);
-            menu.Add(L.T("Placer le curseur X1 ici"), plot => PlaceMeasureCursorAtMenu(plot, 'A'));
-            menu.Add(L.T("Placer le curseur X2 ici"), plot => PlaceMeasureCursorAtMenu(plot, 'B'));
-            menu.Add(L.T("Placer le curseur Y1 ici"), plot => PlaceMeasureYAtMenu(plot, '1'));
-            menu.Add(L.T("Placer le curseur Y2 ici"), plot => PlaceMeasureYAtMenu(plot, '2'));
+            if (!IsBare) // the overview shows no cursors
+            {
+                menu.Add(L.T("Placer le curseur X1 ici"), plot => PlaceMeasureCursorAtMenu(plot, 'A'));
+                menu.Add(L.T("Placer le curseur X2 ici"), plot => PlaceMeasureCursorAtMenu(plot, 'B'));
+                menu.Add(L.T("Placer le curseur Y1 ici"), plot => PlaceMeasureYAtMenu(plot, '1'));
+                menu.Add(L.T("Placer le curseur Y2 ici"), plot => PlaceMeasureYAtMenu(plot, '2'));
+            }
             menu.AddSeparator();
         }
         menu.Add(L.T("Spectre (FFT) de ce graphe…"), plot => _vm.ShowSpectrumCommand.Execute(GraphOf(plot)));
@@ -258,6 +266,9 @@ public sealed partial class PlotController : IPlotView
 
     private void OnPlotChanged(object? sender, PlotChange change)
     {
+        // Undo and redo are done once, by the main plot.
+        if (!IsMain && change is PlotChange.UndoView or PlotChange.RedoView)
+            return;
         switch (change)
         {
             case PlotChange.Dataset:
@@ -401,6 +412,7 @@ public sealed partial class PlotController : IPlotView
                 FitGraphY(g);
         }
 
+        AfterOverviewRebuild();
         UpdateMeasureLines();
         UpdateAnnotations();
         _view.Refresh();
@@ -542,8 +554,8 @@ public sealed partial class PlotController : IPlotView
         var placement = _vm.XAxisPlacement;
         bool ticks = g.IsBottom || placement != XAxisPlacement.Bottom;
         bool title = g.IsBottom || placement == XAxisPlacement.AllGraphsWithTitle;
-        g.Plot.Axes.Bottom.Label.Text = title ? _vm.XAxisLabel : "";
-        g.Plot.Axes.Bottom.TickLabelStyle.IsVisible = ticks;
+        g.Plot.Axes.Bottom.Label.Text = title && !IsBare ? _vm.XAxisLabel : "";
+        g.Plot.Axes.Bottom.TickLabelStyle.IsVisible = IsBare ? g.IsBottom : ticks;
         // The time axis in min, h, time of day or date: labels only, the values stay in seconds.
         g.Plot.Axes.Bottom.TickGenerator = _vm.IsTimeAxis && _vm.XTimeFormat != TimeAxisFormat.Seconds
             ? new TimeTickGenerator(_vm.XTimeFormat, _vm.Dataset?.Time?.Origin, _scale)
@@ -556,12 +568,12 @@ public sealed partial class PlotController : IPlotView
         var plot = g.Plot;
         string title = g.Graph.Name.Trim();
         plot.Axes.Title.Label.Text = title;
-        plot.Axes.Title.IsVisible = title.Length > 0;
+        plot.Axes.Title.IsVisible = title.Length > 0 && !IsBare;
         plot.Axes.Title.Label.FontSize = 15 * FontScale;
         plot.Axes.Title.Label.ForeColor = ScottPlot.Color.FromHex(_vm.SelectedTheme.AxisColor);
 
         var corner = g.Graph.LegendCorner;
-        plot.Legend.IsVisible = g.Axes.Count > 0 && corner != LegendCorner.Hidden;
+        plot.Legend.IsVisible = g.Axes.Count > 0 && corner != LegendCorner.Hidden && !IsBare;
         plot.Legend.Alignment = corner switch
         {
             LegendCorner.UpperLeft => Alignment.UpperLeft,
@@ -732,7 +744,8 @@ public sealed partial class PlotController : IPlotView
     /// <summary>Axis title, and the curve color for an axis carrying a single curve (so it is clear which axis is whose).</summary>
     private void ApplyAxisLabel(Plot plot, AxisRender a)
     {
-        a.Axis.Label.Text = a.Spec.Label;
+        a.Axis.Label.Text = IsBare ? "" : a.Spec.Label;
+        a.Axis.TickLabelStyle.IsVisible = !IsBare;
         var color = a.Spec.Color ?? ScottPlot.Color.FromHex(_vm.SelectedTheme.AxisColor);
         plot.Axes.Color(a.Axis, color);
     }
@@ -981,11 +994,13 @@ public sealed partial class PlotController : IPlotView
     {
         public void Invoke()
         {
+            owner.KeepOverviewX();
             owner.KeepZerosAligned();
             owner.PlaceMeasureMarks();
             owner.PlaceAnnotationLabels();
             owner.PlaceSpacedMarkers();
             owner.MatchPaddings();
+            owner.NotifyXRange();
         }
     }
 
@@ -1190,7 +1205,7 @@ public sealed partial class PlotController : IPlotView
                 break;
         }
 
-        if (TryStartLegendDrag(e) || TryStartMeasureDrag(e) || TryStartAnnotationDrag(e))
+        if (TryStartLegendDrag(e) || TryStartMeasureDrag(e) || TryStartAnnotationDrag(e) || TryStartLoupeDrag(e))
             return;
         RememberAxisClick(e);
         if (_axisClick is not null && _vm.LeftDragZooms)
@@ -1227,6 +1242,11 @@ public sealed partial class PlotController : IPlotView
             EndLegendDrag();
             return;
         }
+        if (_loupeDrag is not null)
+        {
+            EndLoupeDrag();
+            return;
+        }
         if (_measureDrag is not null)
         {
             EndMeasureDrag();
@@ -1249,6 +1269,8 @@ public sealed partial class PlotController : IPlotView
 
     private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
+        if (TryLoupeWheel(e))
+            return;
         if (!_wheelTimer.IsEnabled)
             RememberInteractionAxis(e);
         _gestureStart ??= Capture();
@@ -1276,6 +1298,8 @@ public sealed partial class PlotController : IPlotView
     /// </summary>
     private void KeepManualBoundsOnScreen()
     {
+        if (!IsMain)
+            return; // the bounds typed follow the main view only
         foreach (var g in _graphs)
         {
             foreach (var a in g.Axes)
@@ -1289,7 +1313,8 @@ public sealed partial class PlotController : IPlotView
     /// <summary>The view changed (zoom, pan, fit): one step of the application-wide undo history.</summary>
     private void Record(ViewSnapshot previous)
     {
-        if (previous.SameAs(Capture()))
+        // The overview follows the main plot: only the main plot and the second view side by side are undo steps.
+        if (_role == PlotRole.Overview || previous.SameAs(Capture()))
             return;
         _vm.CommitNow();
     }
@@ -1336,7 +1361,7 @@ public sealed partial class PlotController : IPlotView
     /// <summary>Shows or hides the lines A and B; places them in the visible range when they have no position yet.</summary>
     private void UpdateMeasureLines()
     {
-        bool on = _vm.IsMeasuring && _xs is not null && _series.Count > 0;
+        bool on = !IsBare && _vm.IsMeasuring && _xs is not null && _series.Count > 0;
         if (on && (_vm.MeasureA is null || _vm.MeasureB is null))
         {
             var x = _graphs[0].Plot.Axes.Bottom.Range;
@@ -1361,18 +1386,46 @@ public sealed partial class PlotController : IPlotView
         UpdateMeasureYLines();
     }
 
-    /// <summary>The X of the sample nearest to <paramref name="x"/>.</summary>
-    private double Snap(double x)
+    /// <summary>The X of the sample nearest to <paramref name="x"/> (see <see cref="SnapAll"/>).</summary>
+    private double Snap(double x) => SnapAll(x) is { } snap ? snap.X : x;
+
+    /// <summary>
+    /// The sample nearest to <paramref name="x"/>: on the opened file's X inside its range (Row = its row), else the
+    /// nearest sample of any plotted file (Row = -1 when it is not one of the opened file's), so the cursor and X1/X2
+    /// also reach the part of a longer added file past the end (or before the start) of the opened one.
+    /// </summary>
+    private (double X, int Row)? SnapAll(double x)
     {
         if (_xs is null || _xs.Length == 0)
-            return x;
+            return null;
         int i = _xSorted ? NearestSorted(_xs, x) : NearestUnsorted(_xs, x);
-        return i >= 0 ? _xs[i] : x;
+        if (i < 0)
+            return null;
+        var (min, max) = _xSorted ? FirstLastFinite(_xs) : (double.NegativeInfinity, double.PositiveInfinity);
+        if (!(x < min || x > max))
+            return (_xs[i], i);
+        double best = _xs[i], bestDistance = Math.Abs(_xs[i] - x);
+        int bestRow = i;
+        foreach (var xs in _series.Where(s => !ReferenceEquals(s.Xs, _xs)).GroupBy(s => s.Xs, ReferenceEqualityComparer.Instance))
+        {
+            var s = xs.First();
+            int j = NearestIndex(s, x);
+            if (j < 0 || j >= s.Xs.Length || !double.IsFinite(s.Xs[j]))
+                continue;
+            double d = Math.Abs(s.Xs[j] - x);
+            if (d < bestDistance)
+            {
+                (best, bestDistance, bestRow) = (s.Xs[j], d, -1);
+            }
+        }
+        return (best, bestRow);
     }
 
     /// <summary>"A" or "B" when the pixel is on (or within a few pixels of) that line in a graph.</summary>
     private char? MeasureLineAt(Pixel pixel)
     {
+        if (IsBare)
+            return null; // no cursors in the overview, so none to grab
         if (MeasureYLineAt(pixel) is { } y)
             return y;
         if (!_vm.IsMeasuring || _vm.MeasureA is not { } a || _vm.MeasureB is not { } b)
@@ -1509,8 +1562,8 @@ public sealed partial class PlotController : IPlotView
         if (e.ChangedButton != MouseButton.Left)
             return;
         var pixel = ToPixel(e);
-        if (AxisAt(pixel) is ({ } g, { } axis))
-            _axisClick = (g, axis, pixel);
+        if (AxisAt(pixel) is ({ } g, { } axis) && _role != PlotRole.Overview)
+            _axisClick = (g, axis, pixel); // the overview's bounds cannot be typed: it always shows everything
     }
 
     /// <summary>The Y axis, or the X axis, under a pixel outside the data areas (else nulls).</summary>
@@ -1596,7 +1649,7 @@ public sealed partial class PlotController : IPlotView
                 old.Graph.Plot.Remove(p);
             _yCursors = null;
         }
-        if (!_vm.IsMeasuringY || _xs is null || _series.Count == 0)
+        if (IsBare || !_vm.IsMeasuringY || _xs is null || _series.Count == 0)
             return;
 
         var graph = _graphs.FirstOrDefault(g => g.Graph == _vm.MeasureYGraph && g.Axes.Any(a => a.Key == _vm.MeasureYAxisKey));
@@ -1662,6 +1715,8 @@ public sealed partial class PlotController : IPlotView
     /// </summary>
     private void PlaceMeasureMarks()
     {
+        if (IsBare)
+            return;
         if (_vm.IsMeasuring && _vm.MeasureA is { } a && _vm.MeasureB is { } b)
         {
             foreach (var g in _graphs)
@@ -1786,6 +1841,8 @@ public sealed partial class PlotController : IPlotView
             DragLegend(e);
             return;
         }
+        if (_loupeDrag is not null)
+            DragLoupe(e); // the hover cursor still follows the mouse
         if (_xs is null || _series.Count == 0)
             return;
         if (_measureDrag is not null)
@@ -1802,6 +1859,11 @@ public sealed partial class PlotController : IPlotView
             : annotationUnder is { } hit && IsDraggable(hit.Part) ? Cursors.SizeWE
             : LegendAt(pixel) is not null ? Cursors.SizeAll
             : null;
+        if (DraggedMeasureX() is { } dragged)
+        {
+            ShowCursorAt(dragged, forceLabels: true);
+            return;
+        }
         var plot = _graphs.Select(g => g.Plot).FirstOrDefault(p =>
         {
             var r = p.LastRender.DataRect;
@@ -1814,11 +1876,24 @@ public sealed partial class PlotController : IPlotView
         }
 
         double x = plot.GetCoordinates(pixel, plot.Axes.Bottom, plot.Axes.Left).X;
-        int index = _xSorted ? NearestSorted(_xs, x) : NearestUnsorted(_xs, x);
-        if (index < 0)
-            return;
+        ShowCursorAt(x, DraggedMeasureX() is not null);
+    }
 
-        double snappedX = _xs[index];
+    /// <summary>X of the line X1/X2 being dragged (null when none is).</summary>
+    private double? DraggedMeasureX() => _measureDrag switch
+    {
+        'A' => _vm.MeasureA,
+        'B' => _vm.MeasureB,
+        _ => null,
+    };
+
+    /// <summary>Puts the hover cursor on the sample nearest to <paramref name="x"/>; values beside the points when asked.</summary>
+    private void ShowCursorAt(double x, bool forceLabels)
+    {
+        if (SnapAll(x) is not { } snap)
+            return;
+        double snappedX = snap.X;
+        int index = snap.Row;
         foreach (var g in _graphs)
         {
             if (g.Cursor is { } cursor)
@@ -1837,7 +1912,7 @@ public sealed partial class PlotController : IPlotView
             s.Marker.IsVisible = !double.IsNaN(y);
             s.Item.CursorText = MainViewModel.FormatValue(y, s.Item.Unit);
         }
-        PlaceValueLabels(snappedX, index);
+        PlaceValueLabels(snappedX, forceLabels);
         _view.Refresh();
     }
 
@@ -1845,12 +1920,12 @@ public sealed partial class PlotController : IPlotView
     /// Writes each value next to its point, on the right of the cursor (left near the right edge),
     /// spreading the labels of a graph vertically so they never overlap.
     /// </summary>
-    private void PlaceValueLabels(double x, int index)
+    private void PlaceValueLabels(double x, bool forceLabels = false)
     {
         foreach (var g in _graphs)
         {
             var inGraph = _series.Where(s => s.Graph == g).ToList();
-            if (!_vm.ShowCursorLabels)
+            if (IsBare || !_vm.ShowCursorLabels && !forceLabels)
             {
                 foreach (var s in inGraph)
                     s.Label.IsVisible = false;
@@ -1960,7 +2035,7 @@ public sealed partial class PlotController : IPlotView
     private (double X, double Y) SampleAt(Series s, double x, int primaryIndex)
     {
         if (ReferenceEquals(s.Xs, _xs))
-            return primaryIndex < s.Ys.Length ? (x, s.Ys[primaryIndex]) : (x, double.NaN);
+            return primaryIndex >= 0 && primaryIndex < s.Ys.Length ? (x, s.Ys[primaryIndex]) : (x, double.NaN);
         int i = NearestIndex(s, x);
         if (i < 0 || i >= s.Ys.Length)
             return (x, double.NaN);

@@ -203,6 +203,29 @@
                           Visibility="{Binding HasZeroPhase, Converter={StaticResource BoolToVisibility}}" />
             </StackPanel>
 
+            <!-- Plage de calcul -->
+            <StackPanel Margin="0,16,0,0">
+                <CheckBox Content="Calculer seulement sur une plage de X"
+                          ToolTip="La courbe n'existe qu'entre ces deux valeurs de l'axe X"
+                          IsChecked="{Binding HasRange}" />
+                <StackPanel Margin="28,6,0,0" Visibility="{Binding HasRange, Converter={StaticResource BoolToVisibility}}">
+                    <WrapPanel>
+                        <TextBlock VerticalAlignment="Center" Margin="0,0,8,4" Text="De" />
+                        <ui:TextBox Width="130" Margin="0,0,10,4" Text="{Binding RangeFromText, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock VerticalAlignment="Center" Margin="0,0,8,4" Text="à" />
+                        <ui:TextBox Width="130" Margin="0,0,10,4" Text="{Binding RangeToText, UpdateSourceTrigger=PropertyChanged}" />
+                        <ui:Button Margin="0,0,6,4" Content="X1 – X2"
+                                   ToolTip="Prendre la plage entre les curseurs de mesure X1 et X2"
+                                   Command="{Binding UseMeasureRangeCommand}"
+                                   Visibility="{Binding CanUseMeasureRange, Converter={StaticResource BoolToVisibility}}" />
+                        <ui:Button Margin="0,0,0,4" Content="Vue actuelle"
+                                   ToolTip="Prendre la plage de X visible sur les graphes"
+                                   Command="{Binding UseViewRangeCommand}" />
+                    </WrapPanel>
+                    <TextBlock Style="{StaticResource Help}" Text="{Binding RangeHelp}" />
+                </StackPanel>
+            </StackPanel>
+
             <!-- Nom et unité -->
             <Grid Margin="0,16,0,0">
                 <Grid.ColumnDefinitions>

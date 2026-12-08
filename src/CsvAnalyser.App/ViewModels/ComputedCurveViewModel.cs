@@ -53,6 +53,16 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
     [ObservableProperty]
     private string? _error;
 
+    /// <summary>Computed only between two X values (<see cref="RangeFromText"/>, <see cref="RangeToText"/>).</summary>
+    [ObservableProperty]
+    private bool _hasRange;
+
+    [ObservableProperty]
+    private string _rangeFromText = "";
+
+    [ObservableProperty]
+    private string _rangeToText = "";
+
     public ComputedCurveViewModel(MainViewModel main, ComputedCurveRequest request)
     {
         _main = main;
@@ -83,6 +93,13 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
                 _variableCurve = main.FindCurve(variable, File);
             }
             _nameTouched = _unitTouched = true;
+            if (def.FromRow is { } from && def.ToRow is { } to && main.SelectedXAxis is { } axis
+                && File.XValues(axis) is { Length: > 0 } xs)
+            {
+                _hasRange = true;
+                _rangeFromText = Number(xs[Math.Clamp(from, 0, xs.Length - 1)]);
+                _rangeToText = Number(xs[Math.Clamp(to - 1, 0, xs.Length - 1)]);
+            }
         }
         else
         {
@@ -94,6 +111,82 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
             _parameterText = DefaultParameter(_kind);
             SuggestNameAndUnit();
         }
+        if (!_hasRange)
+        {
+            // Ready to tick: X1–X2 when the measurements are on, else the view.
+            if (main.IsMeasuring && main.MeasureA is { } a && main.MeasureB is { } b)
+                (_rangeFromText, _rangeToText) = (Number(Math.Min(a, b)), Number(Math.Max(a, b)));
+            else if (main.PlotView?.XRange is { } x)
+                (_rangeFromText, _rangeToText) = (Number(x.Min), Number(x.Max));
+        }
+    }
+
+    private static string Number(double value) => value.ToString("G10", CultureInfo.CurrentCulture);
+
+    /// <summary>The cursors X1 and X2 are shown: their range can be taken.</summary>
+    public bool CanUseMeasureRange => _main.IsMeasuring && _main.MeasureA is not null && _main.MeasureB is not null;
+
+    public string RangeHelp => L.F("Valeurs de l'axe X ({0}). Ailleurs la courbe est vide ; une intégrale part de 0 au début de la plage, un filtre ne voit que ses points.",
+        _main.SelectedXAxis?.Label ?? "");
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void UseMeasureRange()
+    {
+        if (_main.MeasureA is { } a && _main.MeasureB is { } b)
+        {
+            RangeFromText = Number(Math.Min(a, b));
+            RangeToText = Number(Math.Max(a, b));
+            HasRange = true;
+        }
+    }
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void UseViewRange()
+    {
+        if (_main.PlotView?.XRange is { } x)
+        {
+            RangeFromText = Number(x.Min);
+            RangeToText = Number(x.Max);
+            HasRange = true;
+        }
+    }
+
+    private static bool TryNumber(string text, out double value) =>
+        double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value)
+        || double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+
+    /// <summary>The rows of the range (end excluded), or false with <see cref="Error"/> set.</summary>
+    private bool TryRangeRows(out int from, out int to)
+    {
+        from = to = 0;
+        if (!TryNumber(RangeFromText, out double x1) || !TryNumber(RangeToText, out double x2))
+        {
+            Error = L.T("Plage de calcul : entrez deux nombres.");
+            return false;
+        }
+        var rows = _main.RowsInXRange(Math.Min(x1, x2), Math.Max(x1, x2), File);
+        int first = -1, last = -1;
+        if (rows.Filter is not { } filter)
+            (first, last) = rows.End > rows.Start ? (rows.Start, rows.End - 1) : (-1, -1);
+        else
+        {
+            for (int i = rows.Start; i < rows.End; i++)
+            {
+                if (filter(i))
+                {
+                    if (first < 0)
+                        first = i;
+                    last = i;
+                }
+            }
+        }
+        if (first < 0)
+        {
+            Error = L.T("Plage de calcul : aucun point de ce fichier entre ces deux valeurs.");
+            return false;
+        }
+        (from, to) = (first, last + 1);
+        return true;
     }
 
     public ChannelItemViewModel? Editing { get; }
@@ -289,6 +382,12 @@ public sealed partial class ComputedCurveViewModel : ObservableObject
     {
         var def = new ComputedCurveConfig { Kind = Kind, Name = Name.Trim(), Unit = Unit.Trim(), ZeroPhase = ZeroPhase,
             File = File.IsPrimary ? null : File.Index };
+        if (HasRange)
+        {
+            if (!TryRangeRows(out int from, out int to))
+                return null;
+            (def.FromRow, def.ToRow) = (from, to);
+        }
         if (IsFormula)
         {
             def.Expression = Expression.Trim();

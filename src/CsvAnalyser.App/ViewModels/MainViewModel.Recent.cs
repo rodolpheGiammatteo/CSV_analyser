@@ -108,3 +108,13 @@ public enum LayoutRestore
 
     Never,
 }
+
+/// <summary>The plot area: one plot, two views side by side, or an overview above a magnified view.</summary>
+public enum PlotSplit
+{
+    None,
+
+    SideBySide,
+
+    Overview,
+}

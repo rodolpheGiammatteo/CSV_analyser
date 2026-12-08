@@ -114,6 +114,7 @@ public partial class MainViewModel : ObservableObject, IChannelHost
         _graphSpacing = double.IsFinite(settings.GraphSpacing) ? Math.Clamp(settings.GraphSpacing, 0, 1) : 1;
         _cursorPanelPlacement = Enum.IsDefined(settings.CursorPanel) ? settings.CursorPanel : CursorPanelPlacement.Left;
         _showCursorLabels = settings.ShowCursorLabels;
+        _splitMode = Enum.IsDefined(settings.SplitMode) ? settings.SplitMode : PlotSplit.None;
         _reopenLayout = settings.ReopenLayout is { } reopen && Enum.IsDefined(reopen) ? reopen
             : settings.RestoreLayout ? LayoutRestore.Ask : LayoutRestore.Never;
         _leftDragZooms = settings.LeftDragZooms;
@@ -893,6 +894,44 @@ public partial class MainViewModel : ObservableObject, IChannelHost
         _settings.Save();
         RaisePlotChanged(PlotChange.MouseButtons);
     }
+
+    /// <summary>Split view: one plot, two views side by side with their own zoom, or an overview with a magnifier.</summary>
+    [ObservableProperty]
+    private PlotSplit _splitMode;
+
+    partial void OnSplitModeChanged(PlotSplit value)
+    {
+        _settings.SplitMode = value;
+        _settings.Save();
+        StatusText = value switch
+        {
+            PlotSplit.SideBySide => L.T("Vue scindée : deux vues côte à côte, chacune avec son zoom"),
+            PlotSplit.Overview => L.T("Vue d'ensemble en haut : déplacer le cadre (ou la molette dessus) change la loupe en dessous"),
+            _ => L.T("Vue normale"),
+        };
+    }
+
+    [RelayCommand]
+    private void SetSplitMode(string mode)
+    {
+        if (Enum.TryParse<PlotSplit>(mode, out var value))
+            SplitMode = value;
+    }
+
+    /// <summary>Part of the second view (side by side) or of the overview, kept between sessions.</summary>
+    public double SplitRatio
+    {
+        get => _settings.SplitRatio;
+        set
+        {
+            _settings.SplitRatio = value;
+            _settings.Save();
+        }
+    }
+
+    /// <summary>Shortcut: normal → side by side → overview → normal.</summary>
+    [RelayCommand]
+    private void CycleSplitMode() => SplitMode = (PlotSplit)(((int)SplitMode + 1) % 3);
 
     partial void OnShowCursorLabelsChanged(bool value)
     {

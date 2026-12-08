@@ -103,15 +103,20 @@ public partial class MainViewModel
         if (PlotView is not { } view)
             return;
         var y = new List<(GraphViewModel, string, double, double)>();
+        var y2 = new List<(GraphViewModel, string, double, double)>();
         for (int i = 0; i < target.Graphs.Count && i < Graphs.Count; i++)
         {
             foreach (var axis in target.Graphs[i].Axes)
             {
                 if (axis.View is { IsValid: true } r)
                     y.Add((Graphs[i], axis.Key, r.Min, r.Max));
+                if (axis.SecondView is { IsValid: true } r2)
+                    y2.Add((Graphs[i], axis.Key, r2.Min, r2.Max));
             }
         }
         view.SetView(target.XRange is { IsValid: true } x ? (x.Min, x.Max) : null, y);
+        if (target.SecondXRange is { IsValid: true } || y2.Count > 0)
+            SecondPlotView?.SetView(target.SecondXRange is { IsValid: true } sx ? (sx.Min, sx.Max) : null, y2);
     }
 
     private void SetState(ViewConfiguration state, string json)
@@ -162,10 +167,11 @@ public partial class MainViewModel
     {
         var copy = ViewConfiguration.FromJson(config.ToJson());
         copy.XRange = null;
+        copy.SecondXRange = null;
         foreach (var g in copy.Graphs)
         {
             foreach (var a in g.Axes)
-                a.View = null;
+                a.View = a.SecondView = null;
         }
         return copy.ToJson();
     }

@@ -17,6 +17,9 @@ public partial class MainViewModel
     /// <summary>Set by the plot controller.</summary>
     public IPlotView? PlotView { get; set; }
 
+    /// <summary>The second view of a split (two views side by side): its zoom is part of the undo history too.</summary>
+    public IPlotView? SecondPlotView { get; set; }
+
     /// <summary>Reopening a file: its last layout is offered (a question), taken back, or not.</summary>
     [ObservableProperty]
     private LayoutRestore _reopenLayout;
@@ -60,6 +63,8 @@ public partial class MainViewModel
         };
         if (PlottedChannels.Count > 0 && PlotView?.XRange is { } x)
             config.XRange = new RangeConfig(x.Min, x.Max);
+        if (PlottedChannels.Count > 0 && SecondPlotView?.XRange is { } x2)
+            config.SecondXRange = new RangeConfig(x2.Min, x2.Max);
 
         var layout = BuildLayout();
         foreach (var graph in Graphs)
@@ -89,6 +94,8 @@ public partial class MainViewModel
                 };
                 if (used.Contains(key) && PlotView?.AxisRange(graph, key) is { } r)
                     axis.View = new RangeConfig(r.Min, r.Max);
+                if (used.Contains(key) && SecondPlotView?.AxisRange(graph, key) is { } r2)
+                    axis.SecondView = new RangeConfig(r2.Min, r2.Max);
                 g.Axes.Add(axis);
             }
             config.Graphs.Add(g);
@@ -297,6 +304,7 @@ public partial class MainViewModel
         if (restoreView && PlotView is { } view && PlottedChannels.Count > 0)
         {
             var y = new List<(GraphViewModel, string, double, double)>();
+            var y2 = new List<(GraphViewModel, string, double, double)>();
             for (int i = 0; i < config.Graphs.Count && i < created.Count; i++)
             {
                 if (!Graphs.Contains(created[i]))
@@ -305,9 +313,13 @@ public partial class MainViewModel
                 {
                     if (ac.View is { IsValid: true } r)
                         y.Add((created[i], ac.Key, r.Min, r.Max));
+                    if (ac.SecondView is { IsValid: true } r2)
+                        y2.Add((created[i], ac.Key, r2.Min, r2.Max));
                 }
             }
             view.SetView(config.XRange is { IsValid: true } x ? (x.Min, x.Max) : null, y);
+            if (config.SecondXRange is { IsValid: true } || y2.Count > 0)
+                SecondPlotView?.SetView(config.SecondXRange is { IsValid: true } sx ? (sx.Min, sx.Max) : null, y2);
         }
 
         if (config.Measure is { } measure)

@@ -23,6 +23,7 @@ public partial class MainWindow : FluentWindow
         InitializeComponent();
         DataContext = _viewModel = viewModel;
         _plotController = new PlotController(PlotView, viewModel);
+        ApplySplitMode();
 
         ApplyAppTheme();
         // Once the window is shown, so a slow network never delays the start.
@@ -48,6 +49,8 @@ public partial class MainWindow : FluentWindow
         {
             if (e.PropertyName == nameof(MainViewModel.CursorPanelPlacement))
                 PlaceCursorCard();
+            else if (e.PropertyName is nameof(MainViewModel.SplitMode) or nameof(MainViewModel.HasData))
+                ApplySplitMode();
             else if (e.PropertyName == nameof(MainViewModel.UiScale))
                 Controls.UiScaling.SetScale(viewModel.UiScale);
         };
@@ -620,6 +623,22 @@ public partial class MainWindow : FluentWindow
         HideDropTargets();
     }
 
+    /// <summary>The view under the mouse (the second view of a split, else the main one) and the mouse on it.</summary>
+    private (PlotController Controller, FrameworkElement Plot, Point Position) DropView(DragEventArgs e)
+    {
+        if (_secondController is { } second && _secondPlot is { } plot)
+        {
+            var p = e.GetPosition(plot);
+            if (p.X >= 0 && p.Y >= 0 && p.X <= plot.ActualWidth && p.Y <= plot.ActualHeight)
+                return (second, plot, p);
+        }
+        return (_plotController, PlotView, e.GetPosition(PlotView));
+    }
+
+    /// <summary>A rectangle of a view, in the coordinates of the drop targets layer.</summary>
+    private Rect ToOverlay(FrameworkElement plot, Rect r) =>
+        new(plot.TranslatePoint(r.TopLeft, DropOverlay), r.Size);
+
     private void OnPlotDragOver(object sender, DragEventArgs e)
     {
         if (!e.Data.GetDataPresent(typeof(ChannelItemViewModel)))
@@ -628,24 +647,26 @@ public partial class MainWindow : FluentWindow
         e.Handled = true;
 
         NewGraphZone.Visibility = Visibility.Visible;
-        var position = e.GetPosition(PlotView);
-        bool overNewGraph = IsOverNewGraphZone(position);
+        var (controller, plot, position) = DropView(e);
+        bool overNewGraph = IsOverNewGraphZone(e);
         NewGraphZone.BorderThickness = new Thickness(overNewGraph ? 3 : 1);
 
-        var insertion = overNewGraph ? null : InsertionAt(position);
+        var insertion = overNewGraph ? null : InsertionAt(controller, position);
         if (insertion is { } at)
         {
             // A new graph between two graphs, or above the first one.
-            InsertBar.Width = Math.Max(0, at.Width - 16);
-            Canvas.SetLeft(InsertBar, at.Left + 8);
-            Canvas.SetTop(InsertBar, Math.Max(0, at.Y - InsertBar.Height / 2));
+            var bar = ToOverlay(plot, new Rect(at.Left, at.Y, Math.Max(0, at.Width), 0));
+            InsertBar.Width = Math.Max(0, bar.Width - 16);
+            Canvas.SetLeft(InsertBar, bar.Left + 8);
+            Canvas.SetTop(InsertBar, Math.Max(0, bar.Top - InsertBar.Height / 2));
             InsertBar.Visibility = Visibility.Visible;
             DropHighlight.Visibility = Visibility.Collapsed;
             return;
         }
         InsertBar.Visibility = Visibility.Collapsed;
-        if (!overNewGraph && _plotController.GraphIndexAt(position) is { } index && _plotController.GraphBounds(index) is { } bounds)
+        if (!overNewGraph && controller.GraphIndexAt(position) is { } index && controller.GraphBounds(index) is { } local)
         {
+            var bounds = ToOverlay(plot, local);
             Canvas.SetLeft(DropHighlight, bounds.Left + 2);
             Canvas.SetTop(DropHighlight, bounds.Top + 2);
             DropHighlight.Width = Math.Max(0, bounds.Width - 4);
@@ -660,8 +681,8 @@ public partial class MainWindow : FluentWindow
 
     private void OnPlotDragLeave(object sender, DragEventArgs e)
     {
-        var position = e.GetPosition(PlotView);
-        if (position.X < 0 || position.Y < 0 || position.X > PlotView.ActualWidth || position.Y > PlotView.ActualHeight)
+        var position = e.GetPosition(SplitHost);
+        if (position.X < 0 || position.Y < 0 || position.X > SplitHost.ActualWidth || position.Y > SplitHost.ActualHeight)
             HideDropTargets();
     }
 
@@ -670,27 +691,27 @@ public partial class MainWindow : FluentWindow
         if (e.Data.GetData(typeof(ChannelItemViewModel)) is not ChannelItemViewModel item)
             return;
         e.Handled = true;
-        var position = e.GetPosition(PlotView);
+        var (controller, _, position) = DropView(e);
         var curves = _draggedCurves.Contains(item) ? _draggedCurves : [item];
-        bool overNewGraph = IsOverNewGraphZone(position);
-        var insertion = overNewGraph ? null : InsertionAt(position);
+        bool overNewGraph = IsOverNewGraphZone(e);
+        var insertion = overNewGraph ? null : InsertionAt(controller, position);
         HideDropTargets();
         if (insertion is { } at)
         {
             _viewModel.MoveChannelsToNewGraph(curves, at.Index);
             return;
         }
-        GraphViewModel? target = overNewGraph ? null : _viewModel.GraphAt(_plotController.GraphIndexAt(position) ?? 0);
+        GraphViewModel? target = overNewGraph ? null : _viewModel.GraphAt(controller.GraphIndexAt(position) ?? 0);
         _viewModel.MoveChannelsToGraph(curves, target);
     }
 
     /// <summary>
     /// Near the top or bottom edge of a graph while a curve is dragged: a new graph goes there (index in the graph
-    /// list, and where to draw the insertion bar). The bottom strip still adds one at the end.
+    /// list, and where to draw the insertion bar, in the coordinates of that view). The bottom strip still adds one at the end.
     /// </summary>
-    private (int Index, double Y, double Left, double Width)? InsertionAt(Point position)
+    private (int Index, double Y, double Left, double Width)? InsertionAt(PlotController controller, Point position)
     {
-        if (_plotController.GraphIndexAt(position) is not { } i || _plotController.GraphBounds(i) is not { } r
+        if (controller.GraphIndexAt(position) is not { } i || controller.GraphBounds(i) is not { } r
             || _viewModel.GraphAt(i) is not { } graph)
             return null;
         double band = Math.Min(26, r.Height * 0.22);
@@ -702,8 +723,8 @@ public partial class MainWindow : FluentWindow
         return null;
     }
 
-    private bool IsOverNewGraphZone(Point position) =>
-        position.Y >= PlotView.ActualHeight - NewGraphZone.Height - NewGraphZone.Margin.Bottom - 4;
+    private bool IsOverNewGraphZone(DragEventArgs e) =>
+        e.GetPosition(SplitHost).Y >= SplitHost.ActualHeight - NewGraphZone.Height - NewGraphZone.Margin.Bottom - 4;
 
     private void HideDropTargets()
     {

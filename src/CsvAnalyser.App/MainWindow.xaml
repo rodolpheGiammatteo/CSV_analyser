@@ -156,6 +156,29 @@
                            ToolTip="Titres, légendes et axes Y des graphes"
                            controls:ShortcutHint.Action="view.graphs"
                            Command="{Binding EditAxesCommand}" />
+                <ui:Button Margin="4,2,0,2"
+                           Icon="{ui:SymbolIcon SplitVertical24}"
+                           ToolTip="Vue scindée : deux vues côte à côte avec chacune son zoom, ou une vue d'ensemble avec une loupe"
+                           controls:ShortcutHint.Action="view.split"
+                           IsEnabled="{Binding HasData}"
+                           Click="OnOpenButtonMenu">
+                    <ui:Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Vue normale"
+                                      IsCheckable="False"
+                                      Icon="{ui:SymbolIcon Square24}"
+                                      Command="{Binding SetSplitModeCommand}" CommandParameter="None" />
+                            <MenuItem Header="Deux vues côte à côte"
+                                      ToolTip="Les mêmes graphes deux fois, chacun avec son propre zoom : deux zones différentes de l'enregistrement"
+                                      Icon="{ui:SymbolIcon SplitVertical24}"
+                                      Command="{Binding SetSplitModeCommand}" CommandParameter="SideBySide" />
+                            <MenuItem Header="Vue d'ensemble + loupe"
+                                      ToolTip="En haut tout l'enregistrement avec un cadre : le glisser (ou la molette dessus) déplace et règle la loupe en dessous"
+                                      Icon="{ui:SymbolIcon ZoomIn24}"
+                                      Command="{Binding SetSplitModeCommand}" CommandParameter="Overview" />
+                        </ContextMenu>
+                    </ui:Button.ContextMenu>
+                </ui:Button>
                 <ui:Button Margin="12,2,0,2"
                            Content="Calculs"
                            Icon="{ui:SymbolIcon MathFormula24}"
@@ -646,11 +669,13 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
             <Border Grid.Row="0" Margin="0,0,0,8" CornerRadius="6" ClipToBounds="True">
-                <Grid AllowDrop="True"
+                <!-- Split view: the second plot and its splitter are added here by the code -->
+                <Grid x:Name="SplitHost" AllowDrop="True"
                       DragEnter="OnPlotDragOver"
                       DragOver="OnPlotDragOver"
                       DragLeave="OnPlotDragLeave"
                       Drop="OnPlotDrop">
+                <Grid x:Name="MainPlotHost">
                     <scottplot:WpfPlot x:Name="PlotView">
                         <scottplot:WpfPlot.Style>
                             <Style TargetType="scottplot:WpfPlot">
@@ -706,6 +731,17 @@
                         </StackPanel>
                     </Grid>
 
+                    <TextBlock HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               FontSize="16"
+                               Opacity="0.6"
+                               IsHitTestVisible="False"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                               Text="{Binding PlotHint}"
+                               Visibility="{Binding ShowPlotHint, Converter={StaticResource BoolToVisibility}}" />
+                </Grid>
+                <!-- Drop targets over every view of the split (the second view is added by the code) -->
+                <Grid x:Name="DropOverlay" IsHitTestVisible="False" Panel.ZIndex="10">
                     <!-- Drop targets, shown while a curve is dragged -->
                     <Canvas IsHitTestVisible="False">
                         <Border x:Name="DropHighlight" Visibility="Collapsed" CornerRadius="4" BorderThickness="2"
@@ -733,14 +769,7 @@
                                    Foreground="{DynamicResource SystemAccentColorPrimaryBrush}"
                                    Text="＋ Nouveau graphe" />
                     </Border>
-                    <TextBlock HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               FontSize="16"
-                               Opacity="0.6"
-                               IsHitTestVisible="False"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                               Text="{Binding PlotHint}"
-                               Visibility="{Binding ShowPlotHint, Converter={StaticResource BoolToVisibility}}" />
+                </Grid>
                 </Grid>
             </Border>
                 <!-- Mesures : curseurs X1 et X2 (axe X), Y1 et Y2 (axe Y) -->

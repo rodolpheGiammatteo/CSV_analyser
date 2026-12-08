@@ -395,6 +395,24 @@ public partial class MainViewModel
     /// <summary>Computes the values of a definition; throws with a French message when impossible.</summary>
     public double[] ComputeValues(ComputedCurveConfig def)
     {
+        int rows = SourceOf(def).Dataset.RowCount;
+        if (def.FromRow is not { } from || def.ToRow is not { } to)
+            return ComputeAll(def);
+        from = Math.Clamp(from, 0, rows);
+        to = Math.Clamp(to, from, rows);
+        var all = ComputeAll(def, (from, to));
+        var result = new double[all.Length];
+        Array.Fill(result, double.NaN);
+        Array.Copy(all, from, result, from, Math.Max(0, Math.Min(to, all.Length) - from));
+        return result;
+    }
+
+    /// <summary>
+    /// The values on every row; with <paramref name="range"/>, the filters, derivative and integral see only those rows
+    /// (the rows outside are left to the caller).
+    /// </summary>
+    private double[] ComputeAll(ComputedCurveConfig def, (int From, int To)? range = null)
+    {
         var file = SourceOf(def);
         var ds = file.Dataset;
         if (def.Kind == ComputedCurveConfig.Formula)
@@ -426,6 +444,22 @@ public partial class MainViewModel
             ?? throw new InvalidOperationException(L.F("Courbe inconnue : « {0} ».", def.Source));
         bool needsAscending = def.Kind is not (ComputedCurveConfig.Derivative or ComputedCurveConfig.Integral);
         var time = VariableValues(def, needsAscending);
+        if (range is { } r)
+        {
+            // Only the rows of the range: placed back at their rows, NaN elsewhere.
+            var part = ComputeAll(def, r.From, r.To, time, source);
+            var whole = new double[source.Length];
+            Array.Fill(whole, double.NaN);
+            Array.Copy(part, 0, whole, r.From, part.Length);
+            return whole;
+        }
+        return ComputeAll(def, 0, source.Length, time, source);
+    }
+
+    private static double[] ComputeAll(ComputedCurveConfig def, int from, int to, double[] fullTime, double[] fullSource)
+    {
+        var time = from == 0 && to == fullTime.Length ? fullTime : fullTime[from..to];
+        var source = from == 0 && to == fullSource.Length ? fullSource : fullSource[from..to];
         double p = def.Parameter ?? double.NaN;
         return def.Kind switch
         {

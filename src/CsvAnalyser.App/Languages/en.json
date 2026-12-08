@@ -789,6 +789,27 @@
     "• {0} annotation(s)": "• {0} annotation(s)",
     "Graphes, courbes, fichiers ajoutés, réglages et zoom de chaque fichier sont mémorisés quand on le quitte. En le rouvrant, cette mise en page :": "Graphs, curves, added files, settings and zoom of each file are remembered when it is left. When it is reopened, this layout is:",
     "Ce fichier a déjà été ouvert. Reprendre sa mise en page de la dernière fois ?\n\n{0}\n\nOui : la reprendre.\nNon : repartir de zéro (elle sera remplacée par la nouvelle).\n\nParamètres → Général → Fichiers : la reprendre toujours, ou jamais, sans demander.": "This file was opened before. Take its last layout back?\n\n{0}\n\nYes: take it back.\nNo: start from scratch (it will be replaced by the new one).\n\nSettings → General → Files: always take it back, or never, without asking.",
-    "Mise en page précédente": "Previous layout"
+    "Mise en page précédente": "Previous layout",
+    "Calculer seulement sur une plage de X": "Compute only over an X range",
+    "La courbe n'existe qu'entre ces deux valeurs de l'axe X": "The curve exists only between these two values of the X axis",
+    "De": "From",
+    "à": "to",
+    "X1 – X2": "X1 – X2",
+    "Prendre la plage entre les curseurs de mesure X1 et X2": "Take the range between the measurement cursors X1 and X2",
+    "Vue actuelle": "Current view",
+    "Prendre la plage de X visible sur les graphes": "Take the X range visible on the graphs",
+    "Valeurs de l'axe X ({0}). Ailleurs la courbe est vide ; une intégrale part de 0 au début de la plage, un filtre ne voit que ses points.": "Values of the X axis ({0}). Elsewhere the curve is empty; an integral starts from 0 at the start of the range, a filter sees only its points.",
+    "Plage de calcul : entrez deux nombres.": "Computation range: enter two numbers.",
+    "Plage de calcul : aucun point de ce fichier entre ces deux valeurs.": "Computation range: no point of this file between these two values.",
+    "Vue scindée : deux vues côte à côte, chacune avec son zoom": "Split view: two views side by side, each with its own zoom",
+    "Vue d'ensemble en haut : déplacer le cadre (ou la molette dessus) change la loupe en dessous": "Overview at the top: moving the frame (or the wheel over it) changes the magnified view below",
+    "Vue normale": "Normal view",
+    "Vue scindée : deux vues côte à côte avec chacune son zoom, ou une vue d'ensemble avec une loupe": "Split view: two views side by side each with its own zoom, or an overview with a magnifier",
+    "Deux vues côte à côte": "Two views side by side",
+    "Les mêmes graphes deux fois, chacun avec son propre zoom : deux zones différentes de l'enregistrement": "The same graphs twice, each with its own zoom: two different parts of the recording",
+    "Vue d'ensemble + loupe": "Overview + magnifier",
+    "En haut tout l'enregistrement avec un cadre : le glisser (ou la molette dessus) déplace et règle la loupe en dessous": "The whole recording at the top with a frame: dragging it (or the wheel over it) moves and sizes the magnified view below",
+    "Vue scindée (normale → côte à côte → ensemble + loupe)": "Split view (normal → side by side → overview + magnifier)",
+    "Glisser pour changer la part de chaque vue": "Drag to change the share of each view"
   }
 }

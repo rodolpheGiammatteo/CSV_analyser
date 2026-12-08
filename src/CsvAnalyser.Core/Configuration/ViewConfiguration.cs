@@ -30,6 +30,9 @@ public sealed class ViewConfiguration
     /// <summary>Visible X range when saved (restored only on the same file).</summary>
     public RangeConfig? XRange { get; set; }
 
+    /// <summary>Visible X range of the second view of a split (two views side by side), when shown.</summary>
+    public RangeConfig? SecondXRange { get; set; }
+
     public List<GraphConfig> Graphs { get; set; } = [];
 
     /// <summary>Number of columns of graphs (null = 1).</summary>
@@ -199,6 +202,14 @@ public sealed class ComputedCurveConfig
 
     public const string VariableRows = "#rows";
 
+    /// <summary>
+    /// Computed only on the rows [<see cref="FromRow"/>, <see cref="ToRow"/>) of its file (empty elsewhere; an integral
+    /// starts from 0 there, a filter sees only those rows); null = every row.
+    /// </summary>
+    public int? FromRow { get; set; }
+
+    public int? ToRow { get; set; }
+
     /// <summary>Seconds in one <paramref name="unit"/> of <see cref="TimeUnit"/>.</summary>
     public static double SecondsPer(string? unit) => unit switch
     {
@@ -269,6 +280,9 @@ public sealed class AxisConfig
 
     /// <summary>Visible range when saved (restored only on the same file).</summary>
     public RangeConfig? View { get; set; }
+
+    /// <summary>Visible range in the second view of a split, when shown.</summary>
+    public RangeConfig? SecondView { get; set; }
 
     /// <summary>Value drawn at the same height as the other axes when the graph aligns them (null = 0).</summary>
     public double? AlignValue { get; set; }

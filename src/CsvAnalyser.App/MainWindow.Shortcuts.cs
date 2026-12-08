@@ -81,7 +81,7 @@ public partial class MainWindow
     /// <summary>The curve under the mouse in a graph, else the last one clicked in the list or the cursor panel.</summary>
     private ChannelItemViewModel? ActiveCurve()
     {
-        if (_plotController.CurveUnderMouse() is { } underMouse)
+        if ((_plotController.CurveUnderMouse() ?? _secondController?.CurveUnderMouse()) is { } underMouse)
             return underMouse;
         if (_lastClickedCurve is { } clicked && _viewModel.Channels.Contains(clicked))
             return clicked;
@@ -148,6 +148,7 @@ public partial class MainWindow
             new("view.plottedOnly", view, "Afficher seulement les courbes cochées", "", () => vm.ShowPlottedOnly = !vm.ShowPlottedOnly),
             new("view.hideAll", view, "Masquer toutes les courbes", "", Cmd(vm.ClearSelectionCommand)),
             new("view.graphs", view, "Graphes : titres, légendes et axes…", "", Cmd(vm.EditAxesCommand)),
+            new("view.split", view, "Vue scindée (normale → côte à côte → ensemble + loupe)", "", Cmd(vm.CycleSplitModeCommand)),
             new("view.settings", view, "Paramètres…", "", () => OnOpenSettings(this, new RoutedEventArgs())),
 
             new("curve.computedFrom", curves, "Nouvelle courbe calculée à partir de la courbe active…", "", Curve(c => vm.NewComputedCommand.Execute(c))),
